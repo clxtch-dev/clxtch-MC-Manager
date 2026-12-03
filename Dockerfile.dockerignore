@@ -1,0 +1,15 @@
+# Copyright (c) 2026 clxtch.dev
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!web/
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/tsconfig.json
+!web/src/
+!web/src/**

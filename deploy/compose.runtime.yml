@@ -1,0 +1,46 @@
+# Copyright (c) 2026 clxtch.dev
+services:
+  api:
+    image: clxtch-mc-manager:0.0.1
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      CLXTCH_ORIGIN: ${CLXTCH_ORIGIN:-https://localhost:8443}
+      CLXTCH_GAME_HOST: ${CLXTCH_GAME_HOST:-localhost}
+      CLXTCH_NODES: ${CLXTCH_NODES:-{}}
+      CLXTCH_DATABASE_URL_FILE: /run/clxtch/db-url
+      CLXTCH_SESSION_KEY_FILE: /run/clxtch/session-key
+      CLXTCH_SECRET_KEY_FILE: /run/clxtch/secret-key
+      CLXTCH_AGENT_CA: /run/clxtch/agent-ca.pem
+      CLXTCH_AGENT_CLIENT_CERT: /run/clxtch/control.pem
+      CLXTCH_AGENT_CLIENT_KEY: /run/clxtch/control.key
+      CLXTCH_HTTPS_CERT: /run/clxtch/https.pem
+      CLXTCH_HTTPS_KEY: /run/clxtch/https.key
+      CLXTCH_UPLOAD_ROOT: /var/lib/clxtch/uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - type: bind
+        source: ${CLXTCH_SECRETS_DIR:-./secrets}
+        target: /run/clxtch
+        read_only: true
+      - uploads:/var/lib/clxtch/uploads
+    networks: [database, control]
+    ports:
+      - "${CLXTCH_PANEL_BIND:-127.0.0.1}:8443:8443"
+
+networks:
+  control: {}
+volumes:
+  uploads: {}

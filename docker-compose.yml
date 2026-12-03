@@ -1,0 +1,46 @@
+# Copyright (c) 2026 clxtch.dev
+name: clxtch-mc-manager
+x-database-env: &database-env
+  POSTGRES_DB: ${POSTGRES_DB:-clxtch}
+  POSTGRES_USER: ${POSTGRES_USER:-clxtch_admin}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+services:
+  postgres:
+    image: clxtch-mc-manager-database:phase1
+    build:
+      context: .
+      dockerfile: db/Dockerfile
+    environment: *database-env
+    restart: unless-stopped
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -w -Atqc 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  migrate:
+    image: clxtch-mc-manager-database:phase1
+    pull_policy: never
+    restart: "no"
+    user: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+    environment: *database-env
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        export PGPASSWORD="$$POSTGRES_PASSWORD"
+        exec psql -X -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -w \
+          -v ON_ERROR_STOP=1 -f /opt/clxtch/migrations/0001_initial.sql
+
+networks:
+  database:
+    internal: true
+volumes:
+  postgres-data:

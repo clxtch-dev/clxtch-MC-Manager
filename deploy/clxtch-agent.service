@@ -1,0 +1,22 @@
+# Copyright (c) 2026 clxtch.dev
+[Unit]
+Description=clxtch MC-Manager node agent
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/clxtch/agent.env
+ExecStart=/usr/local/bin/clxtch-agent
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/clxtch
+
+[Install]
+WantedBy=multi-user.target

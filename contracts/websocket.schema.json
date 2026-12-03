@@ -1,0 +1,574 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Copyright (c) 2026 clxtch.dev",
+  "title": "clxtch.v1 WebSocket frames",
+  "description": "The root validates either direction. Use ClientFrame and ServerFrame definitions to validate direction.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ClientFrame"
+    },
+    {
+      "$ref": "#/$defs/ServerFrame"
+    }
+  ],
+  "$defs": {
+    "ClientFrame": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Resume"
+        }
+      ]
+    },
+    "ServerFrame": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Hello"
+        },
+        {
+          "$ref": "#/$defs/Log"
+        },
+        {
+          "$ref": "#/$defs/Gap"
+        },
+        {
+          "$ref": "#/$defs/TelemetryFrame"
+        },
+        {
+          "$ref": "#/$defs/State"
+        },
+        {
+          "$ref": "#/$defs/Players"
+        },
+        {
+          "$ref": "#/$defs/Job"
+        },
+        {
+          "$ref": "#/$defs/Error"
+        }
+      ]
+    },
+    "Resume": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "resume"
+        },
+        "consoleAfter": {
+          "type": "object",
+          "properties": {
+            "streamId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sequence": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          },
+          "required": [
+            "streamId",
+            "sequence"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Hello": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "hello"
+        },
+        "serverId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "console",
+              "telemetry",
+              "state",
+              "players",
+              "jobs"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "heartbeatSeconds": {
+          "const": 25
+        }
+      },
+      "required": [
+        "type",
+        "serverId",
+        "channels",
+        "heartbeatSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "Log": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "console.line"
+        },
+        "channel": {
+          "const": "console"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "streamId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "stdout",
+                "stderr",
+                "system"
+              ]
+            },
+            "line": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "source",
+            "line",
+            "truncated"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "channel",
+        "at",
+        "streamId",
+        "sequence",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "Gap": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "console.gap"
+        },
+        "channel": {
+          "const": "console"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "enum": [
+                "expired",
+                "reset",
+                "overrun"
+              ]
+            },
+            "streamId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "oldestSequence": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            }
+          },
+          "required": [
+            "reason",
+            "streamId",
+            "oldestSequence"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "channel",
+        "at",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "TelemetryFrame": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "telemetry.sample"
+        },
+        "channel": {
+          "const": "telemetry"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "$ref": "#/$defs/Telemetry"
+        }
+      },
+      "required": [
+        "type",
+        "channel",
+        "at",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "State": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "server.state"
+        },
+        "channel": {
+          "const": "state"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "provisioning",
+                "stopped",
+                "starting",
+                "running",
+                "stopping",
+                "sleeping",
+                "failed",
+                "unknown",
+                "deleting"
+              ]
+            },
+            "desiredRunning": {
+              "type": "boolean"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "desiredRunning",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "channel",
+        "at",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "Players": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "players.online"
+        },
+        "channel": {
+          "const": "players"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "players": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Player"
+              },
+              "maxItems": 1000
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "complete": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "players",
+            "total",
+            "complete"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "channel",
+        "at",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "Job": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "job.state"
+        },
+        "channel": {
+          "const": "jobs"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "succeeded",
+                "failed",
+                "cancelled"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "id",
+            "state",
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "channel",
+        "at",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "INVALID_FRAME",
+            "CURSOR_FORBIDDEN",
+            "RESUME_REQUIRED",
+            "ACCESS_REVOKED",
+            "TEMPORARY_UNAVAILABLE"
+          ]
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "requestId"
+      ],
+      "additionalProperties": false
+    },
+    "Telemetry": {
+      "type": "object",
+      "properties": {
+        "sampledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "provisioning",
+            "stopped",
+            "starting",
+            "running",
+            "stopping",
+            "sleeping",
+            "failed",
+            "unknown",
+            "deleting"
+          ]
+        },
+        "cpuPercent": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memoryBytes": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memoryLimitBytes": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "diskBytes": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diskLimitBytes": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$"
+        },
+        "tps": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mspt": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "onlinePlayers": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stale": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sampledAt",
+        "state",
+        "cpuPercent",
+        "memoryBytes",
+        "memoryLimitBytes",
+        "diskBytes",
+        "diskLimitBytes",
+        "tps",
+        "mspt",
+        "onlinePlayers",
+        "stale"
+      ],
+      "additionalProperties": false
+    },
+    "Player": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]{1,16}$"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

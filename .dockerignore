@@ -1,0 +1,5 @@
+# Copyright (c) 2026 clxtch.dev
+**
+!db/
+!db/migrations/
+!db/migrations/0001_initial.sql

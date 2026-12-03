@@ -1,0 +1,8 @@
+# Copyright (c) 2026 clxtch.dev
+jsonschema==4.26.0
+openapi-spec-validator==0.7.2
+PyYAML==6.0.4
+mypy==1.19.1
+ruff==0.14.14
+types-jsonschema==4.26.0.20260202
+types-PyYAML==6.0.12.20261122

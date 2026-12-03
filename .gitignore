@@ -1,0 +1,20 @@
+# Copyright (c) 2026 clxtch.dev
+.env
+.env.*
+!.env.example
+/secrets/
+/data/
+/backups/
+*.key
+*.pem
+*.log
+node_modules/
+dist/
+coverage/
+bin/
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db

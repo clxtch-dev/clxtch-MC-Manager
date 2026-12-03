@@ -1,0 +1,958 @@
+# Copyright (c) 2026 clxtch.dev
+openapi: "3.1.0"
+info:
+  title: "clxtch MC-Manager"
+  version: "1.0.0"
+  description: "Copyright (c) 2026 clxtch.dev. Phase 1 contract. See docs/api.md for behavioral requirements."
+  contact: {"name":"clxtch.dev","url":"https://clxtch.dev"}
+paths:
+  "/api/v1/health/live":
+    get:
+      operationId: "getLiveness"
+      summary: "get Liveness"
+      x-clxtch-permission: "public"
+      security: []
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Status"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/health/ready":
+    get:
+      operationId: "getReadiness"
+      summary: "get Readiness"
+      x-clxtch-permission: "public"
+      security: []
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Status"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/session":
+    post:
+      operationId: "login"
+      summary: "login"
+      x-clxtch-permission: "public"
+      security: []
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Login"}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Session"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    get:
+      operationId: "getSession"
+      summary: "get Session"
+      x-clxtch-permission: "authenticated"
+      security: [{"sessionCookie":[]}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Session"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    delete:
+      operationId: "logout"
+      summary: "logout"
+      x-clxtch-permission: "refresh-session"
+      security: [{"refreshCookie":[]}]
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/session/refresh":
+    post:
+      operationId: "refreshSession"
+      summary: "refresh Session"
+      x-clxtch-permission: "refresh-session"
+      security: [{"refreshCookie":[]}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Session"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/users":
+    get:
+      operationId: "listUsers"
+      summary: "list Users"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/User"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "createUser"
+      summary: "create User"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NewUser"}}}}
+      responses: {"201":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/User"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/users/{userId}":
+    patch:
+      operationId: "setUserAccess"
+      summary: "set User Access"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"userId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"disabled":{"type":"boolean"},"platformAdmin":{"type":"boolean"}},"required":[],"additionalProperties":false,"minProperties":1}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/User"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/account/password":
+    put:
+      operationId: "changePassword"
+      summary: "change Password"
+      x-clxtch-permission: "authenticated"
+      security: [{"sessionCookie":[]}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"currentPassword":{"type":"string","minLength":1,"maxLength":256},"newPassword":{"type":"string","minLength":12,"maxLength":256}},"required":["currentPassword","newPassword"],"additionalProperties":false}}}}
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/account/api-credentials":
+    get:
+      operationId: "listApiCredentials"
+      summary: "list Api Credentials"
+      x-clxtch-permission: "authenticated"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/ApiCredential"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "createApiCredential"
+      summary: "create Api Credential"
+      x-clxtch-permission: "authenticated"
+      security: [{"sessionCookie":[]}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"scopes":{"type":"array","items":{"type":"string","enum":["server.read","server.configure","server.clone","server.delete","power.write","power.kill","console.read","console.write","telemetry.read","files.read","files.write","sftp.manage","content.read","content.write","updates.read","updates.write","backups.read","backups.write","backups.restore","schedule.read","schedule.write","players.read","players.moderate","players.op","members.manage","audit.read","webhooks.manage"]},"maxItems":100},"expiresAt":{"type":"string","format":"date-time"}},"required":["scopes","expiresAt"],"additionalProperties":false}}}}
+      responses: {"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"credential":{"$ref":"#/components/schemas/ApiCredential"},"token":{"type":"string","minLength":1,"maxLength":128}},"required":["credential","token"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/account/api-credentials/{credentialId}":
+    delete:
+      operationId: "revokeApiCredential"
+      summary: "revoke Api Credential"
+      x-clxtch-permission: "authenticated"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"credentialId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/nodes":
+    get:
+      operationId: "listNodes"
+      summary: "list Nodes"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Node"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "registerNode"
+      summary: "register Node"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":100},"identitySha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}},"required":["name","identitySha256"],"additionalProperties":false}}}}
+      responses: {"201":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Node"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/nodes/{nodeId}":
+    patch:
+      operationId: "setNodeAccess"
+      summary: "set Node Access"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"nodeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"draining":{"type":"boolean"},"revoked":{"type":"boolean"}},"required":[],"additionalProperties":false,"minProperties":1}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Node"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/audit":
+    get:
+      operationId: "listPlatformAudit"
+      summary: "list Platform Audit"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/AuditEvent"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/settings/curseforge":
+    put:
+      operationId: "setCurseForgeKey"
+      summary: "set Curse Forge Key"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"apiKey":{"type":"string","minLength":1,"maxLength":512,"writeOnly":true}},"required":["apiKey"],"additionalProperties":false}}}}
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+    delete:
+      operationId: "removeCurseForgeKey"
+      summary: "remove Curse Forge Key"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers":
+    get:
+      operationId: "listServers"
+      summary: "list Servers"
+      x-clxtch-permission: "authenticated"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Server"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "createServer"
+      summary: "create Server"
+      x-clxtch-permission: "platform-admin"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ServerCreate"}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/jobs/{jobId}":
+    get:
+      operationId: "getJob"
+      summary: "get Job"
+      x-clxtch-permission: "job-access"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"jobId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}":
+    get:
+      operationId: "getServer"
+      summary: "get Server"
+      x-clxtch-permission: "server.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Server"}}},"headers":{"ETag":{"required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    patch:
+      operationId: "configureServer"
+      summary: "configure Server"
+      x-clxtch-permission: "server.configure"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ServerPatch"}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Server"}}},"headers":{"ETag":{"required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    delete:
+      operationId: "deleteServer"
+      summary: "delete Server"
+      x-clxtch-permission: "server.delete"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/clone":
+    post:
+      operationId: "cloneServer"
+      summary: "clone Server"
+      x-clxtch-permission: "server.clone"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":100},"targetNodeId":{"type":"string","format":"uuid"},"eulaAccepted":{"const":true}},"required":["name","targetNodeId","eulaAccepted"],"additionalProperties":false}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/power":
+    post:
+      operationId: "setServerPower"
+      summary: "set Server Power"
+      x-clxtch-permission: "power.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"action":{"type":"string","enum":["start","stop","restart","kill"]}},"required":["action"],"additionalProperties":false}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/telemetry":
+    get:
+      operationId: "getTelemetry"
+      summary: "get Telemetry"
+      x-clxtch-permission: "telemetry.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Telemetry"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/console/commands":
+    post:
+      operationId: "issueCommand"
+      summary: "issue Command"
+      x-clxtch-permission: "console.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"command":{"type":"string","minLength":1,"maxLength":2048}},"required":["command"],"additionalProperties":false}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/ws-ticket":
+    post:
+      operationId: "createStreamTicket"
+      summary: "create Stream Ticket"
+      x-clxtch-permission: "authenticated"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"channels":{"type":"array","items":{"type":"string","enum":["console","telemetry","state","players","jobs"]},"maxItems":5,"minItems":1,"uniqueItems":true}},"required":["channels"],"additionalProperties":false}}}}
+      responses: {"201":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Ticket"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/stream":
+    get:
+      operationId: "openStream"
+      summary: "open Stream"
+      x-clxtch-permission: "stream-ticket"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Sec-WebSocket-Protocol","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":256}}]
+      responses: {"101":{"description":"Switching Protocols","headers":{"Sec-WebSocket-Protocol":{"required":true,"schema":{"const":"clxtch.v1"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/members":
+    get:
+      operationId: "listMembers"
+      summary: "list Members"
+      x-clxtch-permission: "members.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Member"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/members/{userId}":
+    put:
+      operationId: "setMember"
+      summary: "set Member"
+      x-clxtch-permission: "members.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"userId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"role":{"type":"string","enum":["owner","operator","viewer","custom"]},"permissions":{"type":"array","items":{"type":"string","enum":["server.read","server.configure","server.clone","server.delete","power.write","power.kill","console.read","console.write","telemetry.read","files.read","files.write","sftp.manage","content.read","content.write","updates.read","updates.write","backups.read","backups.write","backups.restore","schedule.read","schedule.write","players.read","players.moderate","players.op","members.manage","audit.read","webhooks.manage"]},"maxItems":100}},"required":["role","permissions"],"additionalProperties":false}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Member"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    delete:
+      operationId: "removeMember"
+      summary: "remove Member"
+      x-clxtch-permission: "members.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"userId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/catalog":
+    get:
+      operationId: "searchCatalog"
+      summary: "search Catalog"
+      x-clxtch-permission: "content.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"q","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":256}},{"name":"source","in":"query","required":false,"schema":{"type":"string","enum":["modrinth","hangar","curseforge"]}},{"name":"kind","in":"query","required":false,"schema":{"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/CatalogProject"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/catalog/releases":
+    get:
+      operationId: "listCatalogReleases"
+      summary: "list Catalog Releases"
+      x-clxtch-permission: "content.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"source","in":"query","required":true,"schema":{"type":"string","enum":["modrinth","hangar","curseforge"]}},{"name":"projectRef","in":"query","required":true,"schema":{"type":"string","minLength":1,"maxLength":256}},{"name":"includePrerelease","in":"query","required":false,"schema":{"type":"boolean"}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/CatalogRelease"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/content":
+    get:
+      operationId: "listContent"
+      summary: "list Content"
+      x-clxtch-permission: "content.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Content"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/content/uploads":
+    post:
+      operationId: "stageContentUpload"
+      summary: "stage Content Upload"
+      x-clxtch-permission: "content.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}}
+      responses: {"201":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Upload"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/content/install":
+    post:
+      operationId: "installContent"
+      summary: "install Content"
+      x-clxtch-permission: "content.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      description: "targetWorld selects a server world for datapacks. It is required with multiple worlds and must be omitted for other content kinds."
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"oneOf":[{"type":"object","properties":{"source":{"const":"catalog"},"provider":{"type":"string","enum":["modrinth","hangar","curseforge"]},"projectRef":{"type":"string","minLength":1,"maxLength":256},"versionRef":{"type":"string","minLength":1,"maxLength":256},"fileRef":{"type":"string","minLength":1,"maxLength":256},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128}},"required":["source","provider","projectRef","versionRef","fileRef","policy"],"additionalProperties":false},{"type":"object","properties":{"source":{"const":"upload"},"uploadId":{"type":"string","format":"uuid"},"kind":{"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128}},"required":["source","uploadId","kind","policy"],"additionalProperties":false},{"type":"object","properties":{"source":{"const":"url"},"url":{"type":"string","format":"uri","maxLength":2048},"kind":{"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]},"sha512":{"type":"string","pattern":"^[a-f0-9]{128}$"},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128}},"required":["source","url","kind","policy"],"additionalProperties":false}]}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/content/reconcile":
+    post:
+      operationId: "reconcileContent"
+      summary: "reconcile Content"
+      x-clxtch-permission: "content.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/content/{fileId}":
+    delete:
+      operationId: "removeContent"
+      summary: "remove Content"
+      x-clxtch-permission: "content.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"fileId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/content/{fileId}/policy":
+    put:
+      operationId: "setContentPolicy"
+      summary: "set Content Policy"
+      x-clxtch-permission: "updates.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"fileId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]}},"required":["policy"],"additionalProperties":false}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Content"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/pack":
+    get:
+      operationId: "getActivePack"
+      summary: "get Active Pack"
+      x-clxtch-permission: "content.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Pack"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/pack/policy":
+    put:
+      operationId: "setPackPolicy"
+      summary: "set Pack Policy"
+      x-clxtch-permission: "updates.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]}},"required":["policy"],"additionalProperties":false}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Pack"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/updates":
+    get:
+      operationId: "listUpdates"
+      summary: "list Updates"
+      x-clxtch-permission: "updates.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/UpdateRun"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "runUpdate"
+      summary: "run Update"
+      x-clxtch-permission: "updates.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"mode":{"type":"string","enum":["check","apply"]},"expectedPlanSha512":{"type":"string","pattern":"^[a-f0-9]{128}$"}},"required":["mode"],"additionalProperties":false}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/updates/{jobId}":
+    get:
+      operationId: "getUpdate"
+      summary: "get Update"
+      x-clxtch-permission: "updates.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"jobId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/UpdateRun"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/updates/{jobId}/items":
+    get:
+      operationId: "listUpdateItems"
+      summary: "list Update Items"
+      x-clxtch-permission: "updates.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"jobId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/UpdateItem"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/files":
+    get:
+      operationId: "listFiles"
+      summary: "list Files"
+      x-clxtch-permission: "files.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"directory","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/File"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/files/content":
+    get:
+      operationId: "downloadFile"
+      summary: "download File"
+      x-clxtch-permission: "files.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"path","in":"query","required":true,"schema":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}}]
+      responses: {"200":{"description":"Success","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}},"headers":{"ETag":{"required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    put:
+      operationId: "writeFile"
+      summary: "write File"
+      x-clxtch-permission: "files.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"path","in":"query","required":true,"schema":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}},{"name":"If-Match","in":"header","required":false,"schema":{"type":"string","minLength":1,"maxLength":128}},{"name":"If-None-Match","in":"header","required":false,"schema":{"const":"*"}}]
+      requestBody: {"required":true,"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/File"}}},"headers":{"ETag":{"required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/files/actions":
+    post:
+      operationId: "changeFiles"
+      summary: "change Files"
+      x-clxtch-permission: "files.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"actions":{"type":"array","items":{"oneOf":[{"type":"object","properties":{"action":{"const":"mkdir"},"path":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}},"required":["action","path"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"move"},"path":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"},"destination":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}},"required":["action","path","destination"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"delete"},"path":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}},"required":["action","path"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"chmod"},"path":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"},"mode":{"type":"string","pattern":"^0[0-7]{3}$"}},"required":["action","path","mode"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"archive"},"path":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"},"paths":{"type":"array","items":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"},"maxItems":100},"format":{"type":"string","enum":["zip","tar.gz"]}},"required":["action","path","paths","format"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"extract"},"path":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"},"destination":{"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}},"required":["action","path","destination"],"additionalProperties":false}]},"maxItems":100,"minItems":1}},"required":["actions"],"additionalProperties":false}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/sftp":
+    get:
+      operationId: "listSftpCredentials"
+      summary: "list Sftp Credentials"
+      x-clxtch-permission: "sftp.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/SftpCredential"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "createSftpCredential"
+      summary: "create Sftp Credential"
+      x-clxtch-permission: "sftp.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"userId":{"type":"string","format":"uuid"},"publicKey":{"type":"string","minLength":1,"maxLength":8192},"writable":{"type":"boolean"},"expiresAt":{"type":"string","format":"date-time"}},"required":["userId","writable","expiresAt"],"additionalProperties":false}}}}
+      responses: {"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"credential":{"$ref":"#/components/schemas/SftpCredential"},"password":{"anyOf":[{"type":"string","minLength":1,"maxLength":128},{"type":"null"}]}},"required":["credential","password"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/sftp/{credentialId}":
+    delete:
+      operationId: "revokeSftpCredential"
+      summary: "revoke Sftp Credential"
+      x-clxtch-permission: "sftp.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"credentialId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/backups":
+    get:
+      operationId: "listBackups"
+      summary: "list Backups"
+      x-clxtch-permission: "backups.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Snapshot"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "createBackup"
+      summary: "create Backup"
+      x-clxtch-permission: "backups.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/backups/{backupId}/restore":
+    post:
+      operationId: "restoreBackup"
+      summary: "restore Backup"
+      x-clxtch-permission: "backups.restore"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"backupId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/backups/{backupId}":
+    delete:
+      operationId: "deleteBackup"
+      summary: "delete Backup"
+      x-clxtch-permission: "backups.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"backupId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/backup-policy":
+    get:
+      operationId: "getBackupPolicy"
+      summary: "get Backup Policy"
+      x-clxtch-permission: "backups.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BackupPolicy"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    put:
+      operationId: "setBackupPolicy"
+      summary: "set Backup Policy"
+      x-clxtch-permission: "backups.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/BackupPolicy"}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BackupPolicy"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/schedules":
+    get:
+      operationId: "listSchedules"
+      summary: "list Schedules"
+      x-clxtch-permission: "schedule.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Schedule"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "createSchedule"
+      summary: "create Schedule"
+      x-clxtch-permission: "schedule.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ScheduleInput"}}}}
+      responses: {"201":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Schedule"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/schedules/{scheduleId}":
+    put:
+      operationId: "replaceSchedule"
+      summary: "replace Schedule"
+      x-clxtch-permission: "schedule.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"scheduleId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ScheduleInput"}}}}
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Schedule"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    delete:
+      operationId: "deleteSchedule"
+      summary: "delete Schedule"
+      x-clxtch-permission: "schedule.write"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"scheduleId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/players":
+    get:
+      operationId: "listPlayers"
+      summary: "list Players"
+      x-clxtch-permission: "players.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"list","in":"query","required":false,"schema":{"type":"string","enum":["online","banned","allowlist","operators"]}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Player"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/players/{playerId}/actions":
+    post:
+      operationId: "moderatePlayer"
+      summary: "moderate Player"
+      x-clxtch-permission: "players.moderate"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"playerId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PlayerAction"}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/presentation":
+    put:
+      operationId: "setPresentation"
+      summary: "set Presentation"
+      x-clxtch-permission: "server.configure"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"motd":{"type":"string","minLength":1,"maxLength":512},"iconUploadId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]}},"required":["motd"],"additionalProperties":false}}}}
+      responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/audit":
+    get:
+      operationId: "listServerAudit"
+      summary: "list Server Audit"
+      x-clxtch-permission: "audit.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/AuditEvent"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/webhooks":
+    get:
+      operationId: "listWebhooks"
+      summary: "list Webhooks"
+      x-clxtch-permission: "webhooks.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string","minLength":1,"maxLength":512}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Webhook"},"maxItems":100},"nextCursor":{"anyOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"null"}]}},"required":["items","nextCursor"],"additionalProperties":false}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      operationId: "createWebhook"
+      summary: "create Webhook"
+      x-clxtch-permission: "webhooks.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"url":{"type":"string","format":"uri","maxLength":2048,"writeOnly":true},"events":{"type":"array","items":{"type":"string","enum":["server.crashed","update.committed","update.rolled_back","update.restore_failed","backup.failed"]},"maxItems":100},"enabled":{"type":"boolean"}},"required":["url","events","enabled"],"additionalProperties":false}}}}
+      responses: {"201":{"description":"Success","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Webhook"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/webhooks/{webhookId}":
+    delete:
+      operationId: "deleteWebhook"
+      summary: "delete Webhook"
+      x-clxtch-permission: "webhooks.manage"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"webhookId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"204":{"description":"No content"},"default":{"$ref":"#/components/responses/Problem"}}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: "apiKey"
+      in: "cookie"
+      name: "__Host-clxtch-session"
+    refreshCookie:
+      type: "apiKey"
+      in: "cookie"
+      name: "__Host-clxtch-refresh"
+    apiToken:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "opaque"
+  responses:
+    Problem:
+      description: "Problem response"
+      content: {"application/problem+json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+  schemas:
+    Error:
+      type: "object"
+      properties:
+        type: {"type":"string","format":"uri","maxLength":2048}
+        title: {"type":"string","minLength":1,"maxLength":256}
+        status: {"type":"integer","minimum":400,"maximum":599}
+        code: {"type":"string","minLength":1,"maxLength":80}
+        detail: {"type":"string","minLength":1,"maxLength":2048}
+        requestId: {"type":"string","format":"uuid"}
+      required: ["type","title","status","code","requestId"]
+      additionalProperties: false
+    Status:
+      type: "object"
+      properties:
+        status: {"type":"string","enum":["ok"]}
+      required: ["status"]
+      additionalProperties: false
+    User:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        email: {"type":"string","format":"email"}
+        platformAdmin: {"type":"boolean"}
+        disabled: {"type":"boolean"}
+      required: ["id","email","platformAdmin","disabled"]
+      additionalProperties: false
+    NewUser:
+      type: "object"
+      properties:
+        email: {"type":"string","format":"email","maxLength":320}
+        password: {"type":"string","minLength":12,"maxLength":256,"writeOnly":true}
+        platformAdmin: {"type":"boolean"}
+      required: ["email","password"]
+      additionalProperties: false
+    Login:
+      type: "object"
+      properties:
+        email: {"type":"string","format":"email","maxLength":320}
+        password: {"type":"string","minLength":1,"maxLength":256,"writeOnly":true}
+      required: ["email","password"]
+      additionalProperties: false
+    Session:
+      type: "object"
+      properties:
+        user: {"$ref":"#/components/schemas/User"}
+        expiresAt: {"type":"string","format":"date-time"}
+        csrfToken: {"type":"string","minLength":1,"maxLength":128}
+      required: ["user","expiresAt","csrfToken"]
+      additionalProperties: false
+    Node:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        name: {"type":"string","minLength":1,"maxLength":100}
+        lastSeenAt: {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        draining: {"type":"boolean"}
+        revoked: {"type":"boolean"}
+        capacity: {"anyOf":[{"type":"object","properties":{"cpuMillis":{"type":"integer","minimum":0,"maximum":9007199254740991},"memoryBytes":{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"},"diskBytes":{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}},"required":["cpuMillis","memoryBytes","diskBytes"],"additionalProperties":false},{"type":"null"}]}
+        capabilities: {"type":"object","additionalProperties":true}
+      required: ["id","name","lastSeenAt","draining","revoked","capacity","capabilities"]
+      additionalProperties: false
+    ServerCreate:
+      type: "object"
+      properties:
+        name: {"type":"string","minLength":1,"maxLength":100}
+        cpuMillis: {"type":"integer","minimum":1,"maximum":2147483647}
+        memoryBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        heapBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        diskBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        jvmPreset: {"type":"string","enum":["balanced","aikar"]}
+        restartOnCrash: {"type":"boolean"}
+        updateOnRestart: {"type":"boolean"}
+        sleepAfterSeconds: {"anyOf":[{"type":"integer","minimum":60,"maximum":2147483647},{"type":"null"}]}
+        nodeId: {"type":"string","format":"uuid"}
+        loader: {"type":"string","enum":["vanilla","paper","purpur","fabric","forge","neoforge","velocity","bungeecord"]}
+        minecraftVersion: {"type":"string","minLength":1,"maxLength":64}
+        loaderVersion: {"anyOf":[{"type":"string","minLength":1,"maxLength":64},{"type":"null"}]}
+        eulaAccepted: {"const":true}
+      required: ["name","cpuMillis","memoryBytes","heapBytes","diskBytes","nodeId","loader","minecraftVersion","eulaAccepted"]
+      additionalProperties: false
+    ServerPatch:
+      type: "object"
+      properties:
+        name: {"type":"string","minLength":1,"maxLength":100}
+        cpuMillis: {"type":"integer","minimum":1,"maximum":2147483647}
+        memoryBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        heapBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        diskBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        jvmPreset: {"type":"string","enum":["balanced","aikar"]}
+        restartOnCrash: {"type":"boolean"}
+        updateOnRestart: {"type":"boolean"}
+        sleepAfterSeconds: {"anyOf":[{"type":"integer","minimum":60,"maximum":2147483647},{"type":"null"}]}
+      required: []
+      additionalProperties: false
+      minProperties: 1
+    Server:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        name: {"type":"string","minLength":1,"maxLength":100}
+        cpuMillis: {"type":"integer","minimum":1,"maximum":2147483647}
+        memoryBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        heapBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        diskBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        jvmPreset: {"type":"string","enum":["balanced","aikar"]}
+        restartOnCrash: {"type":"boolean"}
+        updateOnRestart: {"type":"boolean"}
+        sleepAfterSeconds: {"anyOf":[{"type":"integer","minimum":60,"maximum":2147483647},{"type":"null"}]}
+        nodeId: {"type":"string","format":"uuid"}
+        loader: {"type":"string","enum":["vanilla","paper","purpur","fabric","forge","neoforge","velocity","bungeecord"]}
+        minecraftVersion: {"type":"string","minLength":1,"maxLength":64}
+        loaderVersion: {"anyOf":[{"type":"string","minLength":1,"maxLength":64},{"type":"null"}]}
+        javaMajor: {"type":"integer","minimum":8,"maximum":32767}
+        state: {"type":"string","enum":["provisioning","stopped","starting","running","stopping","sleeping","failed","unknown","deleting"]}
+        desiredRunning: {"type":"boolean"}
+        specRevision: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        contentRevision: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        gameAddress: {"anyOf":[{"type":"string","minLength":1,"maxLength":256},{"type":"null"}]}
+        createdAt: {"type":"string","format":"date-time"}
+      required: ["id","name","cpuMillis","memoryBytes","heapBytes","diskBytes","jvmPreset","restartOnCrash","updateOnRestart","sleepAfterSeconds","nodeId","loader","minecraftVersion","loaderVersion","javaMajor","state","desiredRunning","specRevision","contentRevision","gameAddress","createdAt"]
+      additionalProperties: false
+    Job:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        serverId: {"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]}
+        kind: {"type":"string","minLength":1,"maxLength":256}
+        state: {"type":"string","enum":["queued","running","succeeded","failed","cancelled"]}
+        createdAt: {"type":"string","format":"date-time"}
+        finishedAt: {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        result: {"anyOf":[{"type":"object","additionalProperties":true},{"type":"null"}]}
+        failure: {"anyOf":[{"$ref":"#/components/schemas/Error"},{"type":"null"}]}
+      required: ["id","serverId","kind","state","createdAt","finishedAt","result","failure"]
+      additionalProperties: false
+    Ticket:
+      type: "object"
+      properties:
+        ticket: {"type":"string","minLength":1,"maxLength":128}
+        expiresAt: {"type":"string","format":"date-time"}
+        subprotocol: {"const":"clxtch.v1"}
+      required: ["ticket","expiresAt","subprotocol"]
+      additionalProperties: false
+    Member:
+      type: "object"
+      properties:
+        userId: {"type":"string","format":"uuid"}
+        role: {"type":"string","enum":["owner","operator","viewer","custom"]}
+        permissions: {"type":"array","items":{"type":"string","enum":["server.read","server.configure","server.clone","server.delete","power.write","power.kill","console.read","console.write","telemetry.read","files.read","files.write","sftp.manage","content.read","content.write","updates.read","updates.write","backups.read","backups.write","backups.restore","schedule.read","schedule.write","players.read","players.moderate","players.op","members.manage","audit.read","webhooks.manage"]},"maxItems":100}
+      required: ["userId","role","permissions"]
+      additionalProperties: false
+    CatalogProject:
+      type: "object"
+      properties:
+        source: {"type":"string","enum":["modrinth","hangar","curseforge","mojang","paper","purpur","fabric","forge","neoforge","velocity","bungeecord","upload","url"]}
+        projectRef: {"type":"string","minLength":1,"maxLength":256}
+        name: {"type":"string","minLength":1,"maxLength":256}
+        summary: {"type":"string","minLength":1,"maxLength":4096}
+        kind: {"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]}
+      required: ["source","projectRef","name","summary","kind"]
+      additionalProperties: false
+    CatalogRelease:
+      type: "object"
+      properties:
+        source: {"type":"string","enum":["modrinth","hangar","curseforge","mojang","paper","purpur","fabric","forge","neoforge","velocity","bungeecord","upload","url"]}
+        projectRef: {"type":"string","minLength":1,"maxLength":256}
+        versionRef: {"type":"string","minLength":1,"maxLength":256}
+        fileRef: {"type":"string","minLength":1,"maxLength":256}
+        versionLabel: {"type":"string","minLength":1,"maxLength":256}
+        channel: {"type":"string","enum":["stable","beta","alpha","unknown"]}
+        gameVersions: {"type":"array","items":{"type":"string","minLength":1,"maxLength":64},"maxItems":100}
+        loaders: {"type":"array","items":{"type":"string","enum":["vanilla","paper","purpur","fabric","forge","neoforge","velocity","bungeecord"]},"maxItems":100}
+        serverSide: {"type":"string","enum":["required","optional","unsupported","unknown"]}
+        downloadable: {"type":"boolean"}
+      required: ["source","projectRef","versionRef","fileRef","versionLabel","channel","gameVersions","loaders","serverSide","downloadable"]
+      additionalProperties: false
+    Content:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        path: {"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}
+        kind: {"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]}
+        source: {"anyOf":[{"type":"string","enum":["modrinth","hangar","curseforge","mojang","paper","purpur","fabric","forge","neoforge","velocity","bungeecord","upload","url"]},{"type":"null"}]}
+        versionLabel: {"anyOf":[{"type":"string","minLength":1,"maxLength":256},{"type":"null"}]}
+        sha1: {"type":"string","pattern":"^[a-f0-9]{40}$"}
+        sha512: {"type":"string","pattern":"^[a-f0-9]{128}$"}
+        ownership: {"type":"string","enum":["manager","pack","user"]}
+        policy: {"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]}
+      required: ["id","path","kind","source","versionLabel","sha1","sha512","ownership","policy"]
+      additionalProperties: false
+    Pack:
+      type: "object"
+      properties:
+        manifestId: {"type":"string","format":"uuid"}
+        source: {"type":"string","enum":["modrinth","hangar","curseforge","mojang","paper","purpur","fabric","forge","neoforge","velocity","bungeecord","upload","url"]}
+        versionLabel: {"type":"string","minLength":1,"maxLength":256}
+        minecraftVersion: {"type":"string","minLength":1,"maxLength":64}
+        loader: {"type":"string","enum":["vanilla","paper","purpur","fabric","forge","neoforge","velocity","bungeecord"]}
+        loaderVersion: {"anyOf":[{"type":"string","minLength":1,"maxLength":64},{"type":"null"}]}
+        policy: {"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]}
+      required: ["manifestId","source","versionLabel","minecraftVersion","loader","loaderVersion","policy"]
+      additionalProperties: false
+    UpdateRun:
+      type: "object"
+      properties:
+        jobId: {"type":"string","format":"uuid"}
+        snapshotId: {"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]}
+        mode: {"type":"string","enum":["check","apply"]}
+        trigger: {"type":"string","enum":["manual","schedule","restart"]}
+        stage: {"type":"string","enum":["planned","staged","warning","stopped","snapshotted","activated","checking","committed","rolling_back","rolled_back","failed","restore_failed","no_changes"]}
+        baselineRevision: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        planSha512: {"type":"string","pattern":"^[a-f0-9]{128}$"}
+        failureCode: {"anyOf":[{"type":"string","minLength":1,"maxLength":80},{"type":"null"}]}
+        updatedAt: {"type":"string","format":"date-time"}
+      required: ["jobId","snapshotId","mode","trigger","stage","baselineRevision","planSha512","failureCode","updatedAt"]
+      additionalProperties: false
+    UpdateItem:
+      type: "object"
+      properties:
+        path: {"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}
+        oldSha512: {"anyOf":[{"type":"string","pattern":"^[a-f0-9]{128}$"},{"type":"null"}]}
+        newSha512: {"anyOf":[{"type":"string","pattern":"^[a-f0-9]{128}$"},{"type":"null"}]}
+        policy: {"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]}
+        decision: {"type":"string","enum":["install","replace","remove","notify","skip","conflict"]}
+        reason: {"type":"string","minLength":1,"maxLength":1024}
+      required: ["path","oldSha512","newSha512","policy","decision","reason"]
+      additionalProperties: false
+    File:
+      type: "object"
+      properties:
+        path: {"type":"string","minLength":1,"maxLength":1024,"pattern":"^(?!.*(?:^|/)(?:\\.{1,2})?(?:/|$))[^\\\\:\\u0000-\\u001f\\u007f]+$"}
+        kind: {"type":"string","enum":["directory","file","symlink","other"]}
+        bytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        modifiedAt: {"type":"string","format":"date-time"}
+        mode: {"type":"string","pattern":"^0[0-7]{3}$"}
+      required: ["path","kind","bytes","modifiedAt","mode"]
+      additionalProperties: false
+    Upload:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        sha512: {"type":"string","pattern":"^[a-f0-9]{128}$"}
+        bytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        expiresAt: {"type":"string","format":"date-time"}
+      required: ["id","sha512","bytes","expiresAt"]
+      additionalProperties: false
+    Snapshot:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        kind: {"type":"string","enum":["manual","scheduled","pre_update","pre_restore"]}
+        state: {"type":"string","enum":["creating","ready","failed","deleting","deleted"]}
+        contentRevision: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        sha512: {"anyOf":[{"type":"string","pattern":"^[a-f0-9]{128}$"},{"type":"null"}]}
+        bytes: {"anyOf":[{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"},{"type":"null"}]}
+        createdAt: {"type":"string","format":"date-time"}
+        retainUntil: {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+      required: ["id","kind","state","contentRevision","sha512","bytes","createdAt","retainUntil"]
+      additionalProperties: false
+    BackupPolicy:
+      type: "object"
+      properties:
+        keepLast: {"type":"integer","minimum":1,"maximum":1000}
+        retentionDays: {"type":"integer","minimum":1,"maximum":3650}
+      required: ["keepLast","retentionDays"]
+      additionalProperties: false
+    ScheduleInput:
+      type: "object"
+      properties:
+        timing: {"oneOf":[{"type":"object","properties":{"cron":{"type":"string","minLength":1,"maxLength":120},"timezone":{"type":"string","minLength":1,"maxLength":128}},"required":["cron","timezone"],"additionalProperties":false},{"type":"object","properties":{"intervalSeconds":{"type":"integer","minimum":60,"maximum":2147483647}},"required":["intervalSeconds"],"additionalProperties":false}]}
+        task: {"oneOf":[{"type":"object","properties":{"action":{"const":"restart"},"arguments":{"type":"object","properties":{},"required":[],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"backup"},"arguments":{"type":"object","properties":{},"required":[],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"update_check"},"arguments":{"type":"object","properties":{"apply":{"type":"boolean"}},"required":["apply"],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"broadcast"},"arguments":{"type":"object","properties":{"message":{"type":"string","minLength":1,"maxLength":512}},"required":["message"],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"command"},"arguments":{"type":"object","properties":{"command":{"type":"string","minLength":1,"maxLength":2048}},"required":["command"],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false}]}
+        enabled: {"type":"boolean"}
+      required: ["timing","task","enabled"]
+      additionalProperties: false
+    Schedule:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        timing: {"oneOf":[{"type":"object","properties":{"cron":{"type":"string","minLength":1,"maxLength":120},"timezone":{"type":"string","minLength":1,"maxLength":128}},"required":["cron","timezone"],"additionalProperties":false},{"type":"object","properties":{"intervalSeconds":{"type":"integer","minimum":60,"maximum":2147483647}},"required":["intervalSeconds"],"additionalProperties":false}]}
+        task: {"oneOf":[{"type":"object","properties":{"action":{"const":"restart"},"arguments":{"type":"object","properties":{},"required":[],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"backup"},"arguments":{"type":"object","properties":{},"required":[],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"update_check"},"arguments":{"type":"object","properties":{"apply":{"type":"boolean"}},"required":["apply"],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"broadcast"},"arguments":{"type":"object","properties":{"message":{"type":"string","minLength":1,"maxLength":512}},"required":["message"],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"command"},"arguments":{"type":"object","properties":{"command":{"type":"string","minLength":1,"maxLength":2048}},"required":["command"],"additionalProperties":false}},"required":["action","arguments"],"additionalProperties":false}]}
+        enabled: {"type":"boolean"}
+        nextRunAt: {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+      required: ["id","timing","task","enabled","nextRunAt"]
+      additionalProperties: false
+    Player:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        name: {"type":"string","pattern":"^[A-Za-z0-9_]{1,16}$"}
+      required: ["id","name"]
+      additionalProperties: false
+    PlayerAction:
+      type: "object"
+      properties:
+        action: {"type":"string","enum":["kick","ban","pardon","allowlist_add","allowlist_remove","op","deop"]}
+        reason: {"type":"string","minLength":1,"maxLength":512}
+      required: ["action"]
+      additionalProperties: false
+    SftpCredential:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        userId: {"type":"string","format":"uuid"}
+        username: {"type":"string","minLength":1,"maxLength":128}
+        host: {"type":"string","minLength":1,"maxLength":256}
+        port: {"type":"integer","minimum":1,"maximum":65535}
+        hostKeyFingerprint: {"type":"string","minLength":1,"maxLength":256}
+        writable: {"type":"boolean"}
+        expiresAt: {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+      required: ["id","userId","username","host","port","hostKeyFingerprint","writable","expiresAt"]
+      additionalProperties: false
+    AuditEvent:
+      type: "object"
+      properties:
+        id: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        occurredAt: {"type":"string","format":"date-time"}
+        actorId: {"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]}
+        requestId: {"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]}
+        action: {"type":"string","minLength":1,"maxLength":256}
+        outcome: {"type":"string","enum":["allowed","denied","succeeded","failed"]}
+        details: {"type":"object","additionalProperties":true}
+      required: ["id","occurredAt","actorId","requestId","action","outcome","details"]
+      additionalProperties: false
+    Webhook:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        events: {"type":"array","items":{"type":"string","enum":["server.crashed","update.committed","update.rolled_back","update.restore_failed","backup.failed"]},"maxItems":100}
+        enabled: {"type":"boolean"}
+      required: ["id","events","enabled"]
+      additionalProperties: false
+    ApiCredential:
+      type: "object"
+      properties:
+        id: {"type":"string","format":"uuid"}
+        scopes: {"type":"array","items":{"type":"string","enum":["server.read","server.configure","server.clone","server.delete","power.write","power.kill","console.read","console.write","telemetry.read","files.read","files.write","sftp.manage","content.read","content.write","updates.read","updates.write","backups.read","backups.write","backups.restore","schedule.read","schedule.write","players.read","players.moderate","players.op","members.manage","audit.read","webhooks.manage"]},"maxItems":100}
+        expiresAt: {"type":"string","format":"date-time"}
+        revokedAt: {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+      required: ["id","scopes","expiresAt","revokedAt"]
+      additionalProperties: false
+    Telemetry:
+      type: "object"
+      properties:
+        sampledAt: {"type":"string","format":"date-time"}
+        state: {"type":"string","enum":["provisioning","stopped","starting","running","stopping","sleeping","failed","unknown","deleting"]}
+        cpuPercent: {"anyOf":[{"type":"number","minimum":0,"maximum":100},{"type":"null"}]}
+        memoryBytes: {"anyOf":[{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"},{"type":"null"}]}
+        memoryLimitBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        diskBytes: {"anyOf":[{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"},{"type":"null"}]}
+        diskLimitBytes: {"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$"}
+        tps: {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}
+        mspt: {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]}
+        onlinePlayers: {"anyOf":[{"type":"integer","minimum":0,"maximum":9007199254740991},{"type":"null"}]}
+        stale: {"type":"boolean"}
+      required: ["sampledAt","state","cpuPercent","memoryBytes","memoryLimitBytes","diskBytes","diskLimitBytes","tps","mspt","onlinePlayers","stale"]
+      additionalProperties: false
