@@ -1,6 +1,12 @@
 <!-- Copyright (c) 2026 clxtch.dev -->
 # Changelog
 
+## 0.0.3
+
+- Creating an instance can now queue its first start automatically after successful provisioning. The dashboard enables this by default.
+- An empty installation can configure, provision and start a default Vanilla instance when a trusted Docker worker connects and EULA acceptance is explicit.
+- Added a Linux worker installer that configures the agent, generates mutual TLS identities and prepares the connection files for the Windows launcher.
+
 ## 0.0.2
 
 - Added per-server Activity with paginated operation history, job details, and cancellation for eligible queued jobs.

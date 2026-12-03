@@ -4,6 +4,7 @@
 param(
     [string]$PostgresArchive,
     [string]$StateDirectory,
+    [string]$WorkerConfig,
     [ValidateRange(1024,65535)][int]$DatabasePort = 55432,
     [ValidateRange(1024,65535)][int]$PanelPort = 58443,
     [switch]$SmokeTest
@@ -15,6 +16,8 @@ if ($StateDirectory) { $root = [IO.Path]::GetFullPath($StateDirectory) }
 if ($SmokeTest -and !$StateDirectory) { throw 'Smoke tests require a separate state directory.' }
 $expectedHash = 'E4B31879202D87894375EEE6CFC88ADF5AFBB030687A3674361D78E427357F24'
 $origin = "http://localhost:$panelPort"
+$workerConfigSpecified = [bool]$WorkerConfig
+if (!$WorkerConfig) { $WorkerConfig = Join-Path $package 'starter-worker.json' }
 $databaseStarted = $false
 $panel = $null
 $lock = $null
@@ -38,6 +41,46 @@ function Get-LocalSecret([string]$Name, [switch]$UrlSafe) {
 
 function Assert-Exit([string]$Operation) {
     if ($LASTEXITCODE -ne 0) { throw "$Operation failed (exit $LASTEXITCODE)." }
+}
+
+function Set-StarterWorker {
+    $env:CLXTCH_NODES = '{}'
+    Remove-Item Env:CLXTCH_STARTER -ErrorAction SilentlyContinue
+    if (!(Test-Path -LiteralPath $WorkerConfig -PathType Leaf)) {
+        if ($workerConfigSpecified) { throw 'Worker configuration file not found.' }
+        return
+    }
+    $settings = Get-Content -Raw -LiteralPath $WorkerConfig | ConvertFrom-Json
+    if ($settings.nodeId -cnotmatch '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or
+        $settings.fingerprint -notmatch '^[0-9a-fA-F]{64}$' -or !$settings.agentUrl -or !$settings.gameHost) {
+        throw 'Worker configuration needs a node UUID, agent URL, game host and certificate fingerprint.'
+    }
+    if ($settings.acceptEULA -isnot [bool] -or !$settings.acceptEULA) {
+        throw 'Read https://www.minecraft.net/eula and set acceptEULA to true before starting the Minecraft instance.'
+    }
+    $settingsDirectory = Split-Path -Parent (Resolve-Path -LiteralPath $WorkerConfig).Path
+    foreach ($item in @(
+        @{ Field = 'caCertificate'; Environment = 'CLXTCH_AGENT_CA' },
+        @{ Field = 'clientCertificate'; Environment = 'CLXTCH_AGENT_CLIENT_CERT' },
+        @{ Field = 'clientKey'; Environment = 'CLXTCH_AGENT_CLIENT_KEY' }
+    )) {
+        $value = [string]$settings.($item.Field)
+        if (!$value) { throw "Missing worker setting: $($item.Field)" }
+        if (![IO.Path]::IsPathRooted($value)) { $value = Join-Path $settingsDirectory $value }
+        $file = (Resolve-Path -LiteralPath $value).Path
+        [Environment]::SetEnvironmentVariable($item.Environment, $file, 'Process')
+    }
+    $nodes = @{}
+    $nodes[$settings.nodeId] = [string]$settings.agentUrl
+    $env:CLXTCH_NODES = $nodes | ConvertTo-Json -Compress
+    $env:CLXTCH_GAME_HOST = [string]$settings.gameHost
+    $env:CLXTCH_STARTER = @{
+        NodeID = $settings.nodeId
+        Fingerprint = $settings.fingerprint
+        AdminEmail = 'admin@localhost.test'
+        AcceptEULA = $true
+    } | ConvertTo-Json -Compress
+    Write-Host 'The first Minecraft server will start after the worker connects and provisioning completes.'
 }
 
 function Get-ArchiveDigest([string]$Path) {
@@ -106,7 +149,7 @@ try {
     $env:CLXTCH_LOCAL_PREVIEW = 'true'
     $env:CLXTCH_WEB_DIR = Join-Path $package 'web\dist'
     $env:CLXTCH_UPLOAD_ROOT = Join-Path $root 'uploads'
-    $env:CLXTCH_NODES = '{}'
+    Set-StarterWorker
     foreach ($key in 'CLXTCH_DATABASE_URL_FILE','CLXTCH_SESSION_KEY_FILE','CLXTCH_SECRET_KEY_FILE') {
         Remove-Item "Env:$key" -ErrorAction SilentlyContinue
     }

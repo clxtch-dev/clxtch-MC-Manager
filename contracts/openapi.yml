@@ -696,6 +696,7 @@ components:
         minecraftVersion: {"type":"string","minLength":1,"maxLength":64}
         loaderVersion: {"anyOf":[{"type":"string","minLength":1,"maxLength":64},{"type":"null"}]}
         eulaAccepted: {"const":true}
+        startAfterProvision: {"type":"boolean","default":false}
       required: ["name","cpuMillis","memoryBytes","heapBytes","diskBytes","nodeId","loader","minecraftVersion","eulaAccepted"]
       additionalProperties: false
     ServerPatch:

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 clxtch.dev
 services:
   api:
-    image: clxtch-mc-manager:0.0.2
+    image: clxtch-mc-manager:0.0.3
     build:
       context: .
       dockerfile: Dockerfile
@@ -19,6 +19,7 @@ services:
       CLXTCH_ORIGIN: ${CLXTCH_ORIGIN:-https://localhost:8443}
       CLXTCH_GAME_HOST: ${CLXTCH_GAME_HOST:-localhost}
       CLXTCH_NODES: ${CLXTCH_NODES:-{}}
+      CLXTCH_STARTER: ${CLXTCH_STARTER:-}
       CLXTCH_DATABASE_URL_FILE: /run/clxtch/db-url
       CLXTCH_SESSION_KEY_FILE: /run/clxtch/session-key
       CLXTCH_SECRET_KEY_FILE: /run/clxtch/secret-key

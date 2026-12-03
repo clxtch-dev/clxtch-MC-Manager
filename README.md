@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 clxtch.dev -->
 # clxtch MC-Manager
 
-Version **0.0.2** · source update
+Version **0.0.3**
 
 A self-hosted control plane for Minecraft Java Edition servers, by [clxtch.dev](https://clxtch.dev). The repository targets [clxtch-dev/clxtch-MC-Manager](https://github.com/clxtch-dev/clxtch-MC-Manager.git).
 
@@ -10,7 +10,7 @@ The repository contains the Go control plane and Linux node agent, the React das
 - [Deploy the panel and enroll a worker](docs/deploy.md)
 - [Deploy on Windows Server with Hyper-V and Docker](docs/windows-server.md)
 - [Implementation coverage and verification limits](docs/implementation.md)
-- [0.0.2 changes](CHANGELOG.md)
+- [Version history](CHANGELOG.md)
 
 ## Start the Phase 1 database
 

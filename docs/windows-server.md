@@ -8,7 +8,21 @@ panel in your browser and prints the generated admin password once. The
 launcher keeps its state in `%LOCALAPPDATA%\clxtch\MC-Manager\local-preview`.
 It serves HTTP on the loopback interface at `http://localhost:58443`.
 Press Enter in the launcher window to stop the panel and
-database. This mode leaves node enrollment unconfigured.
+database. Without a starter worker configuration, the launcher starts only the panel and database.
+
+## Start the first Minecraft server automatically
+
+The 0.0.3 test bundle includes a Linux amd64 agent and `deploy/Install-Worker.sh`. On a Linux Docker host or Linux Hyper-V guest with an XFS project quota mount, extract the complete bundle and run:
+
+```bash
+sudo bash deploy/Install-Worker.sh worker.example.com 192.168.1.20 /mnt/minecraft/instances /srv/clxtch/backups /tmp/clxtch-panel-export
+```
+
+Use the worker's reachable DNS name or IPv4 address and its private bind address. The destination must be new. The installer pulls Java 21, installs the agent service and exports four connection files. Transfer those files securely, including the controller's client key, next to `Start-MC-Manager.cmd` on Windows. Review the [Minecraft EULA](https://www.minecraft.net/en-us/eula), then set `acceptEULA` to `true` in `starter-worker.json` if you accept it.
+
+Double-click the launcher. It starts the local database and panel and waits for a verified worker heartbeat before provisioning and starting the default Vanilla instance. Allow time for the first image and Minecraft downloads and for world generation. Follow provisioning and power operations under Activity. The automatic setup runs on an empty database and does not recreate a deleted starter instance.
+
+On an existing database with servers, open **New server** and keep **Start when installation finishes** selected to provision and start another instance in one request.
 
 Run the whole stack in a Linux Hyper-V guest on the Windows Server host, or run the panel as a native Windows service and put the Docker worker in the guest. Both layouts keep Linux cgroup and XFS quota enforcement. Docker Desktop does not support Windows Server. A Windows-container engine cannot run these Linux images. [Docker support](https://docs.docker.com/desktop/troubleshoot-and-support/faqs/windowsfaqs/) · [Supported Hyper-V Linux guests](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/supported-linux-and-freebsd-virtual-machines-for-hyper-v-on-windows)
 

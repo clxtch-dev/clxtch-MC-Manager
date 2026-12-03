@@ -177,12 +177,20 @@ func ETag(v model.Server) string {
 	return fmt.Sprintf("\"%x\"", sha256.Sum256(data))
 }
 
-func (s *Store) Create(ctx context.Context, actor, key string, v model.Server, args []byte, source string) (model.Job, error) {
+type CreateOptions struct {
+	CloneSource         string
+	StartAfterProvision bool
+	Starter             bool
+}
+
+var ErrStarterAlreadyHandled = errors.New("the starter instance was already configured or the database has servers")
+
+func (s *Store) Create(ctx context.Context, actor, key string, v model.Server, args []byte, options CreateOptions) (model.Job, error) {
 	var empty model.Job
 	scope := "servers/create"
 	kind := "provision"
-	if source != "" {
-		scope = source + "/clone"
+	if options.CloneSource != "" {
+		scope = options.CloneSource + "/clone"
 		kind = "clone"
 	}
 	digest := sha256.Sum256(args)
@@ -191,11 +199,27 @@ func (s *Store) Create(ctx context.Context, actor, key string, v model.Server, a
 		return empty, err
 	}
 	defer tx.Rollback(ctx)
+	// Serialize first-server checks with regular creation so a concurrent request
+	// cannot add a second instance during first-run setup.
+	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(635128532030)"); err != nil {
+		return empty, err
+	}
 	if old, found, e := lookupKey(ctx, tx, actor, scope, key, digest[:]); found || e != nil {
 		if e != nil {
 			return empty, e
 		}
 		return old, tx.Commit(ctx)
+	}
+	if options.Starter {
+		var handled bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM clxtch.servers WHERE deleted_at IS NULL)
+			OR EXISTS (SELECT 1 FROM clxtch.jobs WHERE kind='provision' AND payload @> '{"starter":true}')`).Scan(&handled)
+		if err != nil {
+			return empty, err
+		}
+		if handled {
+			return empty, ErrStarterAlreadyHandled
+		}
 	}
 	var cpu, memory, disk int64
 	err = tx.QueryRow(ctx, `SELECT capacity_cpu_millis,capacity_memory_bytes,capacity_disk_bytes FROM clxtch.nodes
@@ -243,7 +267,7 @@ func (s *Store) Create(ctx context.Context, actor, key string, v model.Server, a
 	if err != nil {
 		return empty, err
 	}
-	opArgs, _ := json.Marshal(map[string]string{"sourceServerId": source})
+	opArgs, _ := json.Marshal(map[string]any{"sourceServerId": options.CloneSource, "startAfterProvision": options.StartAfterProvision, "starter": options.Starter})
 	job, err := enqueue(ctx, tx, actor, id, kind, opArgs)
 	if err != nil {
 		return empty, err
@@ -328,6 +352,14 @@ func (s *Store) Finish(ctx context.Context, job model.Job, worker string, result
 	}
 	if e = s.effect(ctx, tx, job, result, failure); e != nil {
 		return e
+	}
+	if job.Kind == "provision" && failure == "" && result.State == "stopped" && job.ServerID != nil && job.ActorID != nil {
+		var request struct{ StartAfterProvision bool }
+		if json.Unmarshal(job.Arguments, &request) == nil && request.StartAfterProvision {
+			if _, e = enqueue(ctx, tx, *job.ActorID, *job.ServerID, "power", []byte(`{"action":"start"}`)); e != nil {
+				return e
+			}
+		}
 	}
 	notification := ""
 	if job.Kind == "backup" && failure != "" {

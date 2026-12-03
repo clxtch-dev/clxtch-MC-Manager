@@ -111,7 +111,20 @@ function CreateServer({ api, run, done, close }: { api: Client; run: Runner; don
     const form = new FormData(e.currentTarget)
     const bytes = (name: string) => String(Math.round(Number(form.get(name)) * 1024 ** 3))
     const sleepMinutes=Number(form.get('sleep'))
-    const body = { name: form.get('name'), nodeId: form.get('node'), loader: form.get('loader'), minecraftVersion: form.get('version'), loaderVersion: String(form.get('loaderVersion') || '').trim() || null, cpuMillis: Math.round(Number(form.get('cpu')) * 1000), memoryBytes: bytes('memory'), heapBytes: bytes('heap'), diskBytes: bytes('disk'), sleepAfterSeconds: sleepMinutes>0?sleepMinutes*60:null, eulaAccepted: true }
+    const body = {
+      name: form.get('name'),
+      nodeId: form.get('node'),
+      loader: form.get('loader'),
+      minecraftVersion: form.get('version'),
+      loaderVersion: String(form.get('loaderVersion') || '').trim() || null,
+      cpuMillis: Math.round(Number(form.get('cpu')) * 1000),
+      memoryBytes: bytes('memory'),
+      heapBytes: bytes('heap'),
+      diskBytes: bytes('disk'),
+      sleepAfterSeconds: sleepMinutes > 0 ? sleepMinutes * 60 : null,
+      eulaAccepted: form.has('eula'),
+      startAfterProvision: form.has('startAfterProvision'),
+    }
     setWorking(true); setError('')
     try { done((await run('/servers', action('POST', body))).serverId) } catch (e) { setError(errorText(e)) } finally { setWorking(false) }
   }
@@ -129,6 +142,7 @@ function CreateServer({ api, run, done, close }: { api: Client; run: Runner; don
       <div className="form-grid"><label>Disk allocation (GiB)<input name="disk" type="number" min="1" step="1" defaultValue="10" required /></label>
         <label>Sleep when empty (minutes)<input name="sleep" type="number" min="0" max="1440" placeholder="Disabled" /></label></div>
       <label className="check"><input name="eula" type="checkbox" required /> I accept the Minecraft EULA.</label>
+      <label className="check"><input name="startAfterProvision" type="checkbox" defaultChecked/> Start when installation finishes</label>
       {nodes.length === 0 && <p className="muted">Enroll a node and wait for its capacity report.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={working || nodes.length===0}>{working ? 'Provisioning…' : 'Create server'}</button>

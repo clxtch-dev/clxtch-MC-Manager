@@ -17,7 +17,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/clxtch-api ./cmd/c
 
 FROM debian:trixie-slim
 LABEL org.opencontainers.image.title="clxtch MC-Manager" \
-      org.opencontainers.image.version="0.0.2" \
+      org.opencontainers.image.version="0.0.3" \
       org.opencontainers.image.vendor="clxtch.dev" \
       org.opencontainers.image.source="https://github.com/clxtch-dev/clxtch-MC-Manager"
 RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates && rm -rf /var/lib/apt/lists/* \

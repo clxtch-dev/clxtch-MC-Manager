@@ -25,6 +25,7 @@ type nodeIdentity struct {
 
 func (s *Control) Run(ctx context.Context) {
 	go s.pollNodes(ctx)
+	go s.startFirstServer(ctx)
 	go s.runSchedules(ctx)
 	go s.runWebhooks(ctx)
 	go s.observeInstances(ctx)

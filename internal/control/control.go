@@ -42,6 +42,7 @@ type Control struct {
 	WebDir       string
 	Client       *http.Client
 	Nodes        map[string]string
+	Starter      *StarterConfig
 	Catalog      *http.Client
 	SecretKey    []byte
 	UploadDir    string
@@ -74,6 +75,9 @@ func (s *Control) Initialize() error {
 		if e != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || !uuid.MatchString(id) {
 			return errors.New("invalid configured agent URL or node ID")
 		}
+	}
+	if err := s.validateStarter(); err != nil {
+		return err
 	}
 	s.dummyHash, _ = auth.Hash(auth.Token())
 	s.hashSlots = make(chan struct{}, 4)
@@ -408,7 +412,8 @@ func validLimits(l model.Limits) bool {
 func (s *Control) create(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		model.Server
-		EULAAccepted bool
+		EULAAccepted        bool
+		StartAfterProvision bool
 	}
 	in.RestartOnCrash = true
 	in.Preset = "balanced"
@@ -433,7 +438,7 @@ func (s *Control) create(w http.ResponseWriter, r *http.Request) {
 	}
 	in.Java = release.Java
 	args, _ := json.Marshal(in)
-	j, e := s.Store.Create(r.Context(), who(r).ID, k, in.Server, args, "")
+	j, e := s.Store.Create(r.Context(), who(r).ID, k, in.Server, args, store.CreateOptions{StartAfterProvision: in.StartAfterProvision})
 	if e != nil {
 		s.fail(w, r, e)
 		return
@@ -465,7 +470,7 @@ func (s *Control) clone(w http.ResponseWriter, r *http.Request) {
 	}
 	source.Name = in.Name
 	args, _ := json.Marshal(in)
-	j, e := s.Store.Create(r.Context(), who(r).ID, k, source, args, id)
+	j, e := s.Store.Create(r.Context(), who(r).ID, k, source, args, store.CreateOptions{CloneSource: id})
 	if e != nil {
 		s.fail(w, r, e)
 		return

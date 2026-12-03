@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -125,6 +126,12 @@ func runContext(ctx context.Context) error {
 	s.Nodes, e = config.Map[string, string]("CLXTCH_NODES")
 	if e != nil {
 		return e
+	}
+	if settings := os.Getenv("CLXTCH_STARTER"); settings != "" {
+		s.Starter = &control.StarterConfig{}
+		if json.Unmarshal([]byte(settings), s.Starter) != nil {
+			return errors.New("invalid CLXTCH_STARTER configuration")
+		}
 	}
 	if len(s.Nodes) > 0 {
 		tls, e := config.TLS(os.Getenv("CLXTCH_AGENT_CA"), os.Getenv("CLXTCH_AGENT_CLIENT_CERT"), os.Getenv("CLXTCH_AGENT_CLIENT_KEY"), false)

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -187,6 +188,31 @@ func TestControlWithPostgres(t *testing.T) {
 	var power model.Job
 	json.Unmarshal(next.Body.Bytes(), &power)
 	runJob(power.ID)
+	spec["name"] = "Auto-start test world"
+	spec["startAfterProvision"] = true
+	auto := call("POST", "/servers", spec, map[string]string{"Idempotency-Key": "create-auto"})
+	require(auto, 202)
+	var automatic model.Job
+	if e := json.Unmarshal(auto.Body.Bytes(), &automatic); e != nil || automatic.ServerID == nil {
+		t.Fatalf("invalid auto-start provisioning response: %v", e)
+	}
+	runJob(automatic.ID)
+	var startJob string
+	e = pool.QueryRow(ctx, `SELECT id::text FROM clxtch.jobs
+		WHERE server_id=$1 AND kind='power' AND state='queued' AND payload->>'action'='start'`,
+		automatic.ServerID).Scan(&startJob)
+	if e != nil {
+		t.Fatalf("successful provisioning did not queue a start: %v", e)
+	}
+	runJob(startJob)
+	instance, e := backend.Store.Server(ctx, *automatic.ServerID)
+	if e != nil || instance.State != "running" {
+		t.Fatalf("provisioned server did not reach running state: %v", e)
+	}
+	backend.Starter = &StarterConfig{NodeID: nodeID, Fingerprint: hex.EncodeToString(fingerprint[:]), AdminEmail: name + "@example.invalid", AcceptEULA: true}
+	if e = backend.ensureStarter(ctx); !errors.Is(e, store.ErrStarterAlreadyHandled) {
+		t.Fatalf("starter must leave an existing setup alone: %v", e)
+	}
 	backup := call("POST", path+"/backups", nil, map[string]string{"Idempotency-Key": "backup-1"})
 	require(backup, 202)
 	var backupJob model.Job
@@ -237,6 +263,32 @@ func TestControlWithPostgres(t *testing.T) {
 		t.Fatalf("schedule run count %d: %v", count, e)
 	}
 	require(call("POST", path+"/ws-ticket", map[string]any{"channels": []string{"state"}}, nil), 201)
+	// Simulate an empty workspace on the already authenticated fixture worker.
+	if _, e = pool.Exec(ctx, "UPDATE clxtch.servers SET deleted_at=now()"); e != nil {
+		t.Fatal(e)
+	}
+	if e = backend.ensureStarter(ctx); e != nil {
+		t.Fatalf("starter setup failed: %v", e)
+	}
+	var starterJob, starterServer string
+	e = pool.QueryRow(ctx, `SELECT id::text,server_id::text FROM clxtch.jobs
+		WHERE kind='provision' AND payload @> '{"starter":true}'`).Scan(&starterJob, &starterServer)
+	if e != nil {
+		t.Fatal(e)
+	}
+	runJob(starterJob)
+	e = pool.QueryRow(ctx, `SELECT id::text FROM clxtch.jobs
+		WHERE server_id=$1 AND kind='power' AND state='queued'`, starterServer).Scan(&startJob)
+	if e != nil {
+		t.Fatal(e)
+	}
+	runJob(startJob)
+	if _, e = pool.Exec(ctx, "UPDATE clxtch.servers SET deleted_at=now() WHERE id=$1", starterServer); e != nil {
+		t.Fatal(e)
+	}
+	if e = backend.ensureStarter(ctx); !errors.Is(e, store.ErrStarterAlreadyHandled) {
+		t.Fatalf("the starter should not be recreated after deletion: %v", e)
+	}
 	require(call("POST", "/session/refresh", nil, nil), 200)
 	require(call("POST", "/session/refresh", nil, nil), 401)
 	require(call("GET", path, nil, nil), 401)
