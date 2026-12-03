@@ -213,6 +213,23 @@ paths:
       parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"action":{"type":"string","enum":["start","stop","restart","kill"]}},"required":["action"],"additionalProperties":false}}}}
       responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/jobs":
+    get:
+      operationId: "listServerJobs"
+      summary: "List visible server operations"
+      x-clxtch-permission: "server.read"
+      security: [{"sessionCookie":[]},{"apiToken":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":512}},{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}]
+      responses: {"200":{"description":"Operation summaries, newest first","content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"required":["items","nextCursor"],"properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/ActivityJob"}},"nextCursor":{"type":["string","null"]}}}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  "/api/v1/servers/{serverId}/jobs/{jobId}":
+    delete:
+      operationId: "cancelQueuedServerJob"
+      summary: "Cancel a queued server operation"
+      description: "Requires a browser session and the submitting user or a platform administrator. Provision and clone operations are excluded."
+      x-clxtch-permission: "server.read"
+      security: [{"sessionCookie":[]}]
+      parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"jobId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"204":{"description":"Queued operation cancelled"},"default":{"$ref":"#/components/responses/Problem"}}
   "/api/v1/servers/{serverId}/telemetry":
     get:
       operationId: "getTelemetry"
@@ -310,9 +327,9 @@ paths:
       summary: "install Content"
       x-clxtch-permission: "content.write"
       security: [{"sessionCookie":[]},{"apiToken":[]}]
-      description: "targetWorld selects a server world for datapacks. It is required with multiple worlds and must be omitted for other content kinds."
+      description: "targetWorld selects the destination for datapacks or a new folder for world imports. fileName preserves the filename of a staged upload."
       parameters: [{"name":"serverId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128}}]
-      requestBody: {"required":true,"content":{"application/json":{"schema":{"oneOf":[{"type":"object","properties":{"source":{"const":"catalog"},"provider":{"type":"string","enum":["modrinth","hangar","curseforge"]},"projectRef":{"type":"string","minLength":1,"maxLength":256},"versionRef":{"type":"string","minLength":1,"maxLength":256},"fileRef":{"type":"string","minLength":1,"maxLength":256},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128}},"required":["source","provider","projectRef","versionRef","fileRef","policy"],"additionalProperties":false},{"type":"object","properties":{"source":{"const":"upload"},"uploadId":{"type":"string","format":"uuid"},"kind":{"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128}},"required":["source","uploadId","kind","policy"],"additionalProperties":false},{"type":"object","properties":{"source":{"const":"url"},"url":{"type":"string","format":"uri","maxLength":2048},"kind":{"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]},"sha512":{"type":"string","pattern":"^[a-f0-9]{128}$"},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128}},"required":["source","url","kind","policy"],"additionalProperties":false}]}}}}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"oneOf":[{"type":"object","properties":{"source":{"const":"catalog"},"provider":{"type":"string","enum":["modrinth","hangar","curseforge"]},"projectRef":{"type":"string","minLength":1,"maxLength":256},"versionRef":{"type":"string","minLength":1,"maxLength":256},"fileRef":{"type":"string","minLength":1,"maxLength":256},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128}},"required":["source","provider","projectRef","versionRef","fileRef","policy"],"additionalProperties":false},{"type":"object","properties":{"source":{"const":"upload"},"uploadId":{"type":"string","format":"uuid"},"kind":{"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128},"fileName":{"type":"string","minLength":1,"maxLength":160}},"required":["source","uploadId","kind","policy"],"additionalProperties":false},{"type":"object","properties":{"source":{"const":"url"},"url":{"type":"string","format":"uri","maxLength":2048},"kind":{"type":"string","enum":["core","mod","plugin","datapack","world","modpack"]},"sha512":{"type":"string","pattern":"^[a-f0-9]{128}$"},"policy":{"type":"string","enum":["patch_minor","all_compatible","notify_only","pinned"]},"targetWorld":{"type":"string","minLength":1,"maxLength":128}},"required":["source","url","kind","policy"],"additionalProperties":false}]}}}}
       responses: {"202":{"description":"Accepted with a durable job","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Job"}}},"headers":{"Location":{"required":true,"schema":{"type":"string","format":"uri-reference"}}}},"default":{"$ref":"#/components/responses/Problem"}}
   "/api/v1/servers/{serverId}/content/reconcile":
     post:
@@ -722,6 +739,17 @@ components:
         createdAt: {"type":"string","format":"date-time"}
       required: ["id","name","cpuMillis","memoryBytes","heapBytes","diskBytes","jvmPreset","restartOnCrash","updateOnRestart","sleepAfterSeconds","nodeId","loader","minecraftVersion","loaderVersion","javaMajor","state","desiredRunning","specRevision","contentRevision","gameAddress","createdAt"]
       additionalProperties: false
+    ActivityJob:
+      type: object
+      additionalProperties: false
+      required: ["id","kind","state","createdAt","finishedAt","canCancel"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        kind: {"type":"string"}
+        state: {"enum":["queued","running","succeeded","failed","cancelled"]}
+        createdAt: {"type":"string","format":"date-time"}
+        finishedAt: {"type":["string","null"],"format":"date-time"}
+        canCancel: {"type":"boolean"}
     Job:
       type: "object"
       properties:

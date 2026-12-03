@@ -192,6 +192,32 @@ func TestControlWithPostgres(t *testing.T) {
 	var backupJob model.Job
 	json.Unmarshal(backup.Body.Bytes(), &backupJob)
 	runJob(backupJob.ID)
+	queued := call("POST", path+"/backups", nil, map[string]string{"Idempotency-Key": "backup-cancel"})
+	require(queued, 202)
+	var cancelled model.Job
+	if e := json.Unmarshal(queued.Body.Bytes(), &cancelled); e != nil {
+		t.Fatal(e)
+	}
+	activity := call("GET", path+"/jobs?limit=1", nil, nil)
+	require(activity, 200)
+	var page struct {
+		Items      []activityItem
+		NextCursor string
+	}
+	if e := json.Unmarshal(activity.Body.Bytes(), &page); e != nil {
+		t.Fatal(e)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != cancelled.ID || !page.Items[0].CanCancel || page.NextCursor == "" {
+		t.Fatalf("unexpected activity page: %+v", page)
+	}
+	require(call("GET", path+"/jobs?limit=1&cursor="+page.NextCursor, nil, nil), 200)
+	require(call("DELETE", path+"/jobs/"+cancelled.ID, nil, nil), 204)
+	require(call("DELETE", path+"/jobs/"+cancelled.ID, nil, nil), 409)
+	require(call("DELETE", path+"/jobs/"+provision.ID, nil, nil), 409)
+	cancelled, e = backend.Store.Job(ctx, cancelled.ID)
+	if e != nil || cancelled.State != "cancelled" || cancelled.Finished == nil {
+		t.Fatalf("queued job was not cancelled: %+v: %v", cancelled, e)
+	}
 	list := call("GET", path+"/backups", nil, nil)
 	require(list, 200)
 	if !strings.Contains(list.Body.String(), backupJob.ID) {

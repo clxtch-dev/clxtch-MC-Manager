@@ -1,6 +1,12 @@
 <!-- Copyright (c) 2026 clxtch.dev -->
 # HTTP and WebSocket contracts
 
+## Server activity
+
+`GET /api/v1/servers/{serverId}/jobs` returns newest-first operation summaries and an opaque cursor. The caller needs server read access and can see only jobs allowed by the existing job-detail authorization rules. Results and command output remain in the individual job endpoint. An empty page can carry a cursor when the scan skips operations outside the caller's grants.
+
+`DELETE /api/v1/servers/{serverId}/jobs/{jobId}` cancels a queued operation for its browser-session submitter or a platform administrator. The API excludes provision and clone jobs because those already own server and port allocations. If a worker claims the job first, the API returns a conflict.
+
 The [OpenAPI contract](../contracts/openapi.yml) defines HTTP requests, responses and route permissions. The [WebSocket schema](../contracts/websocket.schema.json) defines browser stream frames. Serve both through the same HTTPS origin as the dashboard.
 
 ## HTTP behavior

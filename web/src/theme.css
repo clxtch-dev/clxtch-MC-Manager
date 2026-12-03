@@ -159,6 +159,11 @@ form.install { margin: 0 16px 15px; border: 1px solid #3b4162; background: #171a
 .empty p { color: var(--dim); }
 .alert { display: flex; align-items: center; justify-content: space-between; border: 1px solid #3c4866; background: #1c2438; border-radius: 8px; gap: 12px; margin-bottom: 15px; padding: 4px 8px 4px 14px; font-size: .89rem; }
 .alert.error { border-color: #634452; background: #31202b; }
+.activity-detail { display: grid; gap: .55rem; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.activity-detail pre { white-space: pre-wrap; margin: 0; }
+.activity-detail .button { justify-self: start; }
+.notification-events { display: flex; flex-wrap: wrap; gap: .65rem 1rem; border: 1px solid var(--border); border-radius: 8px; }
+.notification-events legend { padding: 0 .35rem; color: var(--dim); }
 .overlay { display: grid; place-items: center; position: fixed; inset: 0; background: #060811ba; z-index: 20; padding: 16px; }
 .dialog { width: min(540px,100%); max-height: 100%; overflow: auto; border: 1px solid #3a4463; border-radius: 13px; background: var(--surface); box-shadow: 0 16px 50px #080a10b0; }
 .login { min-height: 100dvh; display: grid; align-items: center; justify-items: center; padding: 20px; background: radial-gradient(ellipse at 50% 18%, #22263d, #0d1017 58%); }

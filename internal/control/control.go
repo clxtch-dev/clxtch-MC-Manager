@@ -166,6 +166,8 @@ func (s *Control) Handler() http.Handler {
 	addServer("POST", "/clone", "server.clone", s.clone)
 	addServer("POST", "/power", "power.write", s.power)
 	addServer("GET", "/telemetry", "telemetry.read", s.telemetry)
+	addServer("GET", "/jobs", "server.read", s.listJobs)
+	addServer("DELETE", "/jobs/{jobId}", "server.read", s.cancelJob)
 	addServer("POST", "/console/commands", "console.write", s.consoleCommand)
 	addServer("POST", "/ws-ticket", "browser", s.ticket)
 	mux.HandleFunc("GET /api/v1/servers/{serverId}/stream", s.stream)

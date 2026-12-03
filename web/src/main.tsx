@@ -7,12 +7,14 @@ import './theme.css'
 import { action, APIError, errorText, payload, quantity, request, title } from './api'
 import type { Client, Job, Line, Node, Page, Server, Session, Telemetry } from './api'
 import { Backups, Content, Files, Nodes, Players, Schedules, Settings } from './panels'
+import { ActivityPanel } from './activity'
+import { DiscordNotifications, ServerPresentation, SftpAccess } from './server-tools'
 import { createRoot } from 'react-dom/client'
 
 const tabs = [
   { name: 'Overview', icon: LayoutGrid }, { name: 'Console', icon: Terminal }, { name: 'Files', icon: FolderOpen },
   { name: 'Content', icon: Box }, { name: 'Backups', icon: Archive }, { name: 'Schedules', icon: CalendarClock },
-  { name: 'Players', icon: Users }, { name: 'Settings', icon: Sliders },
+  { name: 'Players', icon: Users }, { name: 'Activity', icon: Activity }, { name: 'Settings', icon: Sliders },
 ] as const
 type Tab = typeof tabs[number]['name']
 
@@ -196,16 +198,21 @@ function Dashboard({ session, api, signOut }: { session: Session; api: Client; s
   const run: Runner = useCallback(async (endpoint, options) => {
     const { data } = await api<Job>(endpoint, options)
     setNotice('Operation queued.')
-    for (let step=0; step<240; step++) {
+    for (let step = 0; step < 240; step++) {
       await new Promise(resolve => setTimeout(resolve, 1500))
-      const result = await api<Job>('/jobs/' + data.id)
-      if (result.data.state === 'succeeded') { setNotice('Operation completed.'); void reload(); return result.data }
-      if (result.data.state === 'failed' || result.data.state === 'cancelled') {
-        setNotice(''); throw new Error(result.data.failure?.detail ?? 'The operation did not complete.')
+      const { data: job } = await api<Job>('/jobs/' + data.id)
+      if (job.state === 'succeeded') {
+        setNotice('Operation completed.')
+        void reload()
+        return job
+      }
+      if (job.state === 'failed' || job.state === 'cancelled') {
+        setNotice('')
+        throw new Error(job.failure?.detail ?? (job.state === 'cancelled' ? 'Operation cancelled.' : 'The operation failed.'))
       }
     }
     setNotice('')
-    throw new Error('The node is still processing this operation.')
+    throw new Error('The operation is still pending. Check Activity for its latest status.')
   }, [api, reload])
   async function power(kind: string) {
     setBusy(true); setError('')
@@ -249,7 +256,13 @@ function Dashboard({ session, api, signOut }: { session: Session; api: Client; s
               {tab==='Backups'&&<Backups path={path} api={api} run={run} />}
               {tab==='Schedules'&&<Schedules path={path} api={api} />}
               {tab==='Players'&&<Players path={path} api={api} run={run}/>}
-              {tab==='Settings'&&<Settings path={path} api={api} run={run} server={server} admin={session.user.platformAdmin} reload={reload}/>}
+              {tab === 'Activity' && <ActivityPanel path={path} api={api}/>}
+              {tab === 'Settings' && <>
+                <Settings path={path} api={api} run={run} server={server} admin={session.user.platformAdmin} reload={reload}/>
+                {!['velocity', 'bungeecord'].includes(server.loader) && <ServerPresentation path={path} api={api} run={run}/>}
+                <SftpAccess path={path} api={api} userId={session.user.id}/>
+                <DiscordNotifications path={path} api={api}/>
+              </>}
             </div></>}
       </div>
     </main>

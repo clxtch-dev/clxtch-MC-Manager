@@ -1,39 +1,13 @@
 // Copyright (c) 2026 clxtch.dev
-import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { Archive, Box, CalendarClock, ChevronLeft, Download, File, Folder, HardDrive, Plus, Search, Shield, Trash2, Users } from 'lucide-react'
 import { action, errorText, payload, quantity, title } from './api'
 import type { Client, Job, Node, Page, Server } from './api'
 import type { Runner } from './main'
+import { Alert, Message, Panel, localTime as utc, usePage } from './panel-tools'
 
 type PanelProps = { path: string; api: Client; run: Runner }
-function Panel({ heading, icon, actions, children }: { heading: string; icon: ReactNode; actions?: ReactNode; children: ReactNode }) {
-  return <section className="panel"><div className="panel-head"><div className="heading">{icon}<h2>{heading}</h2></div>{actions}</div>{children}</section>
-}
-function Message({ children }: { children: ReactNode }) { return <p className="padded muted">{children}</p> }
-function Alert({ children }: { children: ReactNode }) { return children && <p className="padded error" role="alert">{children}</p> }
-const utc = (value: string | null) => value ? new Date(value).toLocaleString() : '—'
-
-function usePage<T>(api: Client, path: string) {
-  const [data, setData] = useState<T[]>([])
-  const [error, setError] = useState('')
-  const [next, setNext] = useState<string|null>(null)
-  const refresh = useCallback(async () => {
-    setError('')
-    try { const page = (await api<Page<T>>(path)).data;setData(page.items);setNext(page.nextCursor) }
-    catch (e) { setError(errorText(e));setData([]);setNext(null) }
-  },[api,path])
-  useEffect(() => { void refresh() }, [refresh])
-  async function more() {
-    if (!next) return
-    try {
-      const page = (await api<Page<T>>(path+(path.includes('?')?'&':'?')+new URLSearchParams({cursor:next}))).data
-      setData(old => [...old,...page.items]);setNext(page.nextCursor)
-    } catch(e) {setError(errorText(e))}
-  }
-  return { data, error, refresh, more: next ? more : null }
-}
-
 type FileEntry = { path: string; kind: string; bytes: string; mode: string; modifiedAt: string }
 
 export function Files({ path, api, run }: PanelProps) {
@@ -119,6 +93,9 @@ type Project = { source: string; projectRef: string; name: string; summary: stri
 type Release = { source:string;projectRef:string;versionRef:string;fileRef:string;versionLabel:string;channel:string;downloadable:boolean }
 type Installed = {id:string;path:string;kind:string;policy:string;versionLabel:string|null}
 type Update = {jobId:string;stage:string;mode:string;updatedAt:string;planSha512:string}
+type UpdateItem = { path: string; policy: string; decision: string; reason: string }
+type Pack = { manifestId: string; source: string; versionLabel: string; policy: string }
+type UploadKind = 'plugin' | 'mod' | 'datapack' | 'world'
 const policies:Record<string,string>={notify_only:'Notify only',patch_minor:'Auto-update patch/minor',all_compatible:'Auto-update all compatible',pinned:'Version locked'}
 
 export function Content({path,api,run}:PanelProps) {
@@ -130,9 +107,19 @@ export function Content({path,api,run}:PanelProps) {
   const [world,setWorld]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [pack, setPack] = useState<Pack | null>(null)
+  const [uploadKind, setUploadKind] = useState<UploadKind>('plugin')
+  const [selectedRun, setSelectedRun] = useState<Update | null>(null)
   const catalog=usePage<Project>(api,path+'/catalog?'+new URLSearchParams(query))
   const installed=usePage<Installed>(api,path+'/content')
   const updates=usePage<Update>(api,path+'/updates')
+  useEffect(() => {
+    const controller = new AbortController()
+    api<Pack>(path + '/pack', { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setPack(data) })
+      .catch(() => { if (!controller.signal.aborted) setPack(null) })
+    return () => controller.abort()
+  }, [api, path, updates.data, installed.data])
   function search(e:FormEvent<HTMLFormElement>){
     e.preventDefault();const f=new FormData(e.currentTarget)
     setProject(null);setQuery({q:String(f.get('q')),source:String(f.get('source')),kind:String(f.get('kind'))})
@@ -149,12 +136,39 @@ export function Content({path,api,run}:PanelProps) {
     try {await run(path+endpoint,options);await Promise.all([installed.refresh(),updates.refresh()])}
     catch(e){setError(errorText(e))}finally{setBusy(false)}
   }
+  async function installUpload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const file = fields.get('artifact')
+    if (!(file instanceof File) || file.size === 0) return
+    if (file.size > 24 * 1024 * 1024) {
+      setError('Uploads are limited to 24 MiB. Import a larger file by verified HTTPS URL.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const { data } = await api<{ id: string }>(path + '/content/uploads', { method: 'POST', body: file })
+      const targetWorld = String(fields.get('targetWorld') ?? '').trim()
+      await run(path + '/content/install', action('POST', {
+        source: 'upload', uploadId: data.id, kind: uploadKind, policy: 'notify_only', fileName: file.name,
+        ...(targetWorld ? { targetWorld } : {}),
+      }))
+      form.reset()
+      await installed.refresh()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
   return <div className="stack"><Panel heading="Server content" icon={<Box size={18}/>} actions={<div className="segmented">{['Catalog','Installed','Update history'].map(name=><button type="button" key={name} className={name===view?'selected':''} onClick={()=>setView(name)}>{name}</button>)}</div>}>
     <Alert>{error || (view==='Catalog'?catalog.error:view==='Installed'?installed.error:updates.error)}</Alert>
     {view==='Catalog'&&<>
       <form className="padded toolbar" onSubmit={search}><label className="grow">Search projects<input name="q" defaultValue={query.q} placeholder="Search mods or plugins"/></label>
       <label>Provider<select name="source" defaultValue={query.source}><option value="modrinth">Modrinth</option><option value="hangar">Hangar</option><option value="curseforge">CurseForge</option></select></label>
-      <label>Type<select name="kind" defaultValue={query.kind}><option value="">All</option><option value="mod">Mods</option><option value="plugin">Plugins</option><option value="datapack">Datapacks</option></select></label><button className="button"><Search size={16}/> Search</button></form>
+      <label>Type<select name="kind" defaultValue={query.kind}><option value="">All</option><option value="mod">Mods</option><option value="plugin">Plugins</option><option value="datapack">Datapacks</option><option value="modpack">Modpacks</option><option value="world">Worlds</option></select></label><button className="button"><Search size={16}/> Search</button></form>
       {project&&<form className="padded install" onSubmit={e=>{
         e.preventDefault();const file=releases[Number(release)];if(!file)return
         void act('/content/install',action('POST',{source:'catalog',provider:file.source,projectRef:file.projectRef,versionRef:file.versionRef,fileRef:file.fileRef,policy:'notify_only',...(world?{targetWorld:world}:{})}))
@@ -165,9 +179,34 @@ export function Content({path,api,run}:PanelProps) {
       {catalog.more&&<button className="button inside" onClick={()=>void catalog.more?.()}>Load more</button>}
     </>}
     {view==='Installed'&&<>
+      {pack && (
+        <div className="padded row-actions">
+          <strong>{title(pack.source)} pack · {pack.versionLabel}</strong>
+          <select aria-label="Pack update policy" value={pack.policy} onChange={event => {
+            void api<Pack>(path + '/pack/policy', payload('PUT', { policy: event.target.value }))
+              .then(({ data }) => setPack(data)).catch(err => setError(errorText(err)))
+          }}>
+            {Object.entries(policies).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </div>
+      )}
+      <div className="padded row-actions">
+        <button className="button" disabled={busy} onClick={() => void act('/content/reconcile', action('POST'))}>Detect installed files</button>
+      </div>
       {installed.data.length===0&&<Message>No managed files installed.</Message>}
       <div className="table-wrap"><table><thead><tr><th>Path</th><th>Version</th><th>Update policy</th></tr></thead><tbody>{installed.data.map(f=><tr key={f.id}><td><code>{f.path}</code></td><td>{f.versionLabel??'—'}</td>
-        <td><select aria-label={'Update policy for '+f.path} value={f.policy} onChange={e=>{void api(path+'/content/'+f.id+'/policy',payload('PUT',{policy:e.target.value})).then(()=>installed.refresh()).catch(e=>setError(errorText(e)))}}>{Object.entries(policies).map(([key,label])=><option value={key} key={key}>{label}</option>)}</select></td></tr>)}</tbody></table></div>
+        <td><div className="row-actions"><select aria-label={'Update policy for '+f.path} value={f.policy} onChange={e=>{void api(path+'/content/'+f.id+'/policy',payload('PUT',{policy:e.target.value})).then(()=>installed.refresh()).catch(e=>setError(errorText(e)))}}>{Object.entries(policies).map(([key,label])=><option value={key} key={key}>{label}</option>)}</select>
+          {!['core', 'world'].includes(f.kind) && f.policy !== 'pinned' && <button className="button danger" disabled={busy} onClick={() => {
+            if (window.confirm('Remove ' + f.path + '?')) void act('/content/' + f.id, action('DELETE'))
+          }}>Remove</button>}</div></td></tr>)}</tbody></table></div>
+      <form className="padded toolbar" onSubmit={installUpload}>
+        <label className="grow">Upload JAR or ZIP<input name="artifact" type="file" accept=".jar,.zip" required/></label>
+        <label>Type<select value={uploadKind} onChange={event => setUploadKind(event.target.value as UploadKind)}>
+          <option value="plugin">Plugin</option><option value="mod">Mod</option><option value="datapack">Datapack</option><option value="world">World</option>
+        </select></label>
+        {(uploadKind === 'datapack' || uploadKind === 'world') && <label>World directory<input name="targetWorld" required={uploadKind === 'datapack'}/></label>}
+        <button className="button" disabled={busy}>Upload and install</button>
+      </form>
       <form className="padded toolbar" onSubmit={e=>{
         e.preventDefault();const data=new FormData(e.currentTarget)
         void act('/content/install',action('POST',{source:'url',url:data.get('url'),kind:data.get('kind'),sha512:data.get('sha512'),policy:'notify_only'}))
@@ -177,9 +216,25 @@ export function Content({path,api,run}:PanelProps) {
     {view==='Update history'&&<>
       <div className="padded row-actions"><button className="button" disabled={busy} onClick={()=>void act('/updates',action('POST',{mode:'check'}))}>Check for updates</button>
       <button className="primary" disabled={busy} onClick={()=>void act('/updates',action('POST',{mode:'apply'}))}>Apply eligible updates</button></div>
-      {updates.data.length===0?<Message>No update runs yet.</Message>:<div className="table-wrap"><table><thead><tr><th>Run</th><th>Status</th><th>Last activity</th></tr></thead><tbody>{updates.data.map(u=><tr key={u.jobId}><td>{title(u.mode)}</td><td>{title(u.stage)}</td><td>{utc(u.updatedAt)}</td></tr>)}</tbody></table></div>}
+      {updates.data.length===0?<Message>No update runs yet.</Message>:<div className="table-wrap"><table><thead><tr><th>Run</th><th>Status</th><th>Last activity</th><th>Actions</th></tr></thead><tbody>{updates.data.map(u=><tr key={u.jobId}><td>{title(u.mode)}</td><td>{title(u.stage)}</td><td>{utc(u.updatedAt)}</td><td><button className="button" onClick={() => setSelectedRun(u)}>View decisions</button></td></tr>)}</tbody></table></div>}
+      {updates.more && <button className="button inside" disabled={updates.loading} onClick={() => void updates.more?.()}>Load more runs</button>}
     </>}
-  </Panel></div>
+  </Panel>
+  {view === 'Update history' && selectedRun && <UpdateDecisions key={selectedRun.jobId} api={api} path={path} update={selectedRun} close={() => setSelectedRun(null)}/>}
+  </div>
+}
+
+function UpdateDecisions({ api, path, update, close }: { api: Client; path: string; update: Update; close: () => void }) {
+  const decisions = usePage<UpdateItem>(api, path + '/updates/' + update.jobId + '/items')
+  return <Panel heading="Update decisions" icon={<Box size={18}/>} actions={<button className="button" onClick={close}>Close</button>}>
+    <Alert>{decisions.error}</Alert>
+    {decisions.loading ? <Message>Loading decisions…</Message> : decisions.data.length === 0 && <Message>No file decisions were recorded for this run.</Message>}
+    {decisions.data.length > 0 && <div className="table-wrap"><table>
+      <thead><tr><th>Path</th><th>Decision</th><th>Reason</th></tr></thead>
+      <tbody>{decisions.data.map(item => <tr key={item.path}><td><code>{item.path}</code></td><td>{title(item.decision)}</td><td>{item.reason}</td></tr>)}</tbody>
+    </table></div>}
+    {decisions.more && <button className="button inside" disabled={decisions.loading} onClick={() => void decisions.more?.()}>Load more decisions</button>}
+  </Panel>
 }
 
 type Snapshot={id:string;kind:string;state:string;bytes:string|null;createdAt:string}
