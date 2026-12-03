@@ -1,6 +1,14 @@
 <!-- Copyright (c) 2026 clxtch.dev -->
 # Changelog
 
+## 0.0.4
+
+- Rebuilt the dashboard around a fleet inventory with server health counts, search, sorting, and one-click game address copying. The inventory loads every page of servers the account can access.
+- Added shareable links to server pages, browser back and forward navigation, and a responsive layout for fleet, console, and worker management.
+- Added filtered console log downloads and confirmation before restart or stop. Resource cards clear unavailable telemetry after a disconnect.
+- Improved worker enrollment and capacity views, including storage capacity, pagination, and explicit placement status.
+- Added a repeatable Windows test bundle build that packages the dashboard, panel, launcher, admin reset tool, and Linux worker.
+
 ## 0.0.3
 
 - Creating an instance can now queue its first start automatically after successful provisioning. The dashboard enables this by default.

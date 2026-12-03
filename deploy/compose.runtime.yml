@@ -1,7 +1,7 @@
 # Copyright (c) 2026 clxtch.dev
 services:
   api:
-    image: clxtch-mc-manager:0.0.3
+    image: clxtch-mc-manager:0.0.4
     build:
       context: .
       dockerfile: Dockerfile

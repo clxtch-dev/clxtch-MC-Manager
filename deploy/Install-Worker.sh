@@ -32,7 +32,7 @@ if [[ $instance_root == "$backup_root" || $export_dir == "$instance_root" || $ex
 fi
 for tool in docker openssl xfs_quota findmnt systemctl; do command -v "$tool" >/dev/null; done
 if [[ ! -f $agent_binary || ! -f $package/deploy/clxtch-agent.service ]]; then
-  echo "Extract the complete 0.0.3 bundle before installing the worker." >&2
+  echo "Extract the complete test bundle before installing the worker." >&2
   exit 2
 fi
 if [[ -e /etc/clxtch/agent.env || -e /etc/systemd/system/clxtch-agent.service ||

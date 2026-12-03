@@ -349,18 +349,60 @@ export function Settings({path,api,run,server,admin,reload}:PanelProps&{server:S
     {audit.data.map(v=><tr key={v.id}><td>{v.action}</td><td>{title(v.outcome)}</td><td>{utc(v.occurredAt)}</td></tr>)}</tbody></table></div>}</Panel>}</div>
 }
 
-export function Nodes({api}:{api:Client}){
-  const page=usePage<Node>(api,'/nodes')
-  const [error,setError]=useState('')
-  async function enroll(e:FormEvent<HTMLFormElement>){
-    e.preventDefault();const f=new FormData(e.currentTarget)
-    try{await api('/nodes',payload('POST',{name:f.get('name'),identitySha256:f.get('fingerprint')}));await page.refresh()}
-    catch(e){setError(errorText(e))}
+export function Nodes({ api }: { api: Client }) {
+  const page = usePage<Node>(api, '/nodes')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function change(path: string, method: string, body: unknown) {
+    setBusy(true)
+    setError('')
+    try {
+      await api(path, payload(method, body))
+      await page.refresh()
+      return true
+    } catch (err) {
+      setError(errorText(err))
+      return false
+    } finally {
+      setBusy(false)
+    }
   }
-  return <div className="stack"><div><h1>Nodes</h1><p className="muted">Manage the workers that run your Minecraft servers.</p></div><Panel heading="Registered nodes" icon={<HardDrive size={18}/>}>
-    <Alert>{error||page.error}</Alert>{page.data.length===0?<Message>No nodes enrolled.</Message>:<div className="table-wrap"><table><thead><tr><th>Name</th><th>Capacity</th><th>Last heartbeat</th><th><span className="sr-only">Actions</span></th></tr></thead>
-    <tbody>{page.data.map(v=><tr key={v.id}><td>{v.name}<div className="muted">{v.revoked?'Revoked':v.draining?'Draining':v.capacity?'Enrolled':'Awaiting first connection'}</div></td><td>{v.capacity?v.capacity.cpuMillis/1000+' vCPU · '+quantity(v.capacity.memoryBytes):'—'}</td>
-      <td>{utc(v.lastSeenAt)}</td><td><button className="button" disabled={v.revoked} onClick={()=>void api('/nodes/'+v.id,payload('PATCH',{draining:!v.draining})).then(()=>page.refresh()).catch(e=>setError(errorText(e)))}>{v.draining?'Allow placement':'Drain'}</button></td></tr>)}</tbody></table></div>}
-  </Panel><Panel heading="Enroll node" icon={<Plus size={18}/>}><form className="padded toolbar" onSubmit={enroll}><label>Node name<input name="name" required/></label>
-    <label className="grow">TLS certificate SHA-256<input name="fingerprint" required pattern="[a-fA-F0-9]{64}" placeholder="64 hexadecimal characters"/></label><button className="primary">Enroll node</button></form></Panel></div>
+
+  async function enroll(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    if (await change('/nodes', 'POST', { name: fields.get('name'), identitySha256: fields.get('fingerprint') })) form.reset()
+  }
+
+  return <div className="stack">
+    <div className="fleet-title"><div><h1>Worker nodes</h1><p>Review worker capacity and control where new servers can run.</p></div></div>
+    <Panel heading="Registered nodes" icon={<HardDrive size={18}/>} actions={
+      <button className="button" disabled={busy || page.loading} onClick={() => void page.refresh()}>Refresh</button>
+    }>
+      <Alert>{error || page.error}</Alert>
+      {!page.data.length ? !page.error && <Message>{page.loading ? 'Loading workers…' : 'No nodes enrolled.'}</Message> : <div className="table-wrap"><table>
+        <thead><tr><th scope="col">Worker</th><th scope="col">Placement</th><th scope="col">Capacity</th><th scope="col">Last heartbeat</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+        <tbody>{page.data.map(node => {
+          const state = node.revoked ? 'Revoked' : node.draining ? 'Draining' : node.capacity ? 'Enabled' : 'Awaiting connection'
+          return <tr key={node.id}>
+            <th scope="row">{node.name}</th>
+            <td><span className={'status ' + (node.revoked ? 'failed' : node.draining ? 'working' : node.capacity ? 'running' : '')}><i aria-hidden="true"/>{state}</span></td>
+            <td>{node.capacity ? `${node.capacity.cpuMillis / 1000} vCPU · ${quantity(node.capacity.memoryBytes)} RAM · ${quantity(node.capacity.diskBytes)} disk` : '—'}</td>
+            <td>{utc(node.lastSeenAt)}</td>
+            <td><button className="button" disabled={busy || page.loading || node.revoked} onClick={() => void change('/nodes/' + node.id, 'PATCH', { draining: !node.draining })}>{node.draining ? 'Allow placement' : 'Drain'}</button></td>
+          </tr>
+        })}</tbody>
+      </table></div>}
+      {page.more && <button className="button inside" disabled={page.loading || busy} onClick={() => void page.more?.()}>Load more workers</button>}
+    </Panel>
+    <Panel heading="Enroll node" icon={<Plus size={18}/>}>
+      <form className="padded toolbar" onSubmit={enroll}>
+        <label>Node name<input name="name" required/></label>
+        <label className="grow">TLS certificate SHA-256<input name="fingerprint" required pattern="[a-fA-F0-9]{64}" placeholder="64 hexadecimal characters"/></label>
+        <button className="primary" disabled={busy || page.loading}>Enroll node</button>
+      </form>
+    </Panel>
+  </div>
 }

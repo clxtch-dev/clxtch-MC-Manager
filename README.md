@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 clxtch.dev -->
 # clxtch MC-Manager
 
-Version **0.0.3**
+Version **0.0.4**
 
 A self-hosted control plane for Minecraft Java Edition servers, by [clxtch.dev](https://clxtch.dev). The repository targets [clxtch-dev/clxtch-MC-Manager](https://github.com/clxtch-dev/clxtch-MC-Manager.git).
 
@@ -11,6 +11,18 @@ The repository contains the Go control plane and Linux node agent, the React das
 - [Deploy on Windows Server with Hyper-V and Docker](docs/windows-server.md)
 - [Implementation coverage and verification limits](docs/implementation.md)
 - [Version history](CHANGELOG.md)
+
+## Run the Windows test build
+
+Extract the Windows x64 test ZIP and run `Start-MC-Manager.cmd` from the extracted folder. The launcher starts PostgreSQL and opens the dashboard at [http://localhost:58443](http://localhost:58443). The first launch downloads PostgreSQL and prints the password for `admin@localhost.test` in the launcher window. Existing local installations keep their account and data.
+
+To build the ZIP from a checkout, have Go and Node.js on PATH and run the following in PowerShell.
+
+```powershell
+.\deploy\windows\Build-TestBundle.ps1
+```
+
+The ZIP lands in `bin`. The included Linux worker can run Minecraft with Docker using the [Windows Server deployment guide](docs/windows-server.md).
 
 ## Start the Phase 1 database
 
