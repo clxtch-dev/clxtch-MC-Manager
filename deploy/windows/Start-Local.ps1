@@ -40,6 +40,13 @@ function Assert-Exit([string]$Operation) {
     if ($LASTEXITCODE -ne 0) { throw "$Operation failed (exit $LASTEXITCODE)." }
 }
 
+function Get-ArchiveDigest([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+
 try {
     New-Item -ItemType Directory -Path $root -Force | Out-Null
     $lock = [IO.File]::Open((Join-Path $root 'launcher.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
@@ -53,7 +60,7 @@ try {
             & curl.exe -fL --retry 2 --output $PostgresArchive 'https://get.enterprisedb.com/postgresql/postgresql-17.9-1-windows-x64-binaries.zip'
             Assert-Exit 'PostgreSQL download'
         }
-        if ((Get-FileHash -LiteralPath $PostgresArchive -Algorithm SHA256).Hash -ne $expectedHash) {
+        if ((Get-ArchiveDigest $PostgresArchive) -ne $expectedHash) {
             throw 'The PostgreSQL archive did not match the expected SHA-256. Replace the invalid archive before retrying.'
         }
         Write-Host 'Extracting PostgreSQL...'
