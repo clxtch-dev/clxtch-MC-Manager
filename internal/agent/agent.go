@@ -31,18 +31,19 @@ var safeRoot = regexp.MustCompile("^/[A-Za-z0-9/_-]+$")
 var digestImage = regexp.MustCompile("^[A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$")
 
 type Agent struct {
-	Root    string
-	Backups string
-	ID      string
-	Name    string
-	Limits  model.Limits
-	Images  map[int]string
-	BindIP  string
-	http    *http.Client
-	mu      sync.Mutex
-	locks   map[string]*sync.Mutex
-	sftp    *sftpAccess
-	gates   map[string]*gateway
+	Root       string
+	Backups    string
+	ID         string
+	Name       string
+	Limits     model.Limits
+	Images     map[int]string
+	BindIP     string
+	http       *http.Client
+	mu         sync.Mutex
+	locks      map[string]*sync.Mutex
+	sftp       *sftpAccess
+	gates      map[string]*gateway
+	quotaMount string
 }
 
 type record struct {
@@ -90,10 +91,16 @@ func (a *Agent) Prepare(ctx context.Context) error {
 	if out != "2/true/true/true/true" {
 		return errors.New("Docker requires cgroup v2 and memory, swap, CPU quota and PID controllers")
 	}
-	state, e := command(ctx, "xfs_quota", "-x", "-c", "state -p", a.Root)
+	mount, e := command(ctx, "findmnt", "--noheadings", "--raw", "--output", "TARGET", "--target", a.Root)
+	if e != nil || !filepath.IsAbs(mount) || strings.Contains(mount, "\n") {
+		return errors.New("instance filesystem mount could not be resolved")
+	}
+	state, e := command(ctx, "xfs_quota", "-x", "-c", "state -p", mount)
 	if e != nil || !strings.Contains(state, "Accounting: ON") || !strings.Contains(state, "Enforcement: ON") {
+		log.Printf("XFS project quota state at %s: %q", mount, state)
 		return errors.New("instance root requires XFS project quota accounting and enforcement")
 	}
+	a.quotaMount = mount
 	a.http = catalog.NewClient()
 	a.locks = make(map[string]*sync.Mutex)
 	return a.restoreGateways(ctx)
@@ -274,10 +281,10 @@ func (a *Agent) quota(ctx context.Context, path string, port int, disk int64) er
 		return errors.New("disk allocation outside node limits")
 	}
 	project := strconv.Itoa(100000 + port)
-	if _, e := command(ctx, "xfs_quota", "-x", "-c", "project -s -p "+path+" "+project, a.Root); e != nil {
+	if _, e := command(ctx, "xfs_quota", "-x", "-c", "project -s -p "+path+" "+project, a.quotaMount); e != nil {
 		return e
 	}
-	if _, e := command(ctx, "xfs_quota", "-x", "-c", fmt.Sprintf("limit -p bhard=%dk ihard=262144 %s", disk/1024, project), a.Root); e != nil {
+	if _, e := command(ctx, "xfs_quota", "-x", "-c", fmt.Sprintf("limit -p bhard=%dk ihard=262144 %s", disk/1024, project), a.quotaMount); e != nil {
 		return e
 	}
 	return nil
