@@ -1,0 +1,76 @@
+# Copyright (c) 2026 clxtch.dev
+name: Release verification
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: "1.26.x"
+      - name: Exercise Minecraft on Docker and XFS
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -qq update
+          sudo apt-get -qq install xfsprogs
+          image="$RUNNER_TEMP/clxtch-engine.xfs"
+          truncate -s 6G "$image"
+          sudo mkdir -p /mnt/clxtch-engine /mnt/clxtch-backups
+          sudo mkfs.xfs -q "$image"
+          sudo mount -o loop,prjquota "$image" /mnt/clxtch-engine
+          trap 'sudo umount /mnt/clxtch-engine' EXIT
+          docker pull eclipse-temurin:21-jre
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' eclipse-temurin:21-jre)
+          go test -c -o "$RUNNER_TEMP/clxtch-engine.test" ./internal/agent
+          sudo env CLXTCH_ENGINE_TEST_IMAGE="$digest" CLXTCH_ENGINE_TEST_ROOT=/mnt/clxtch-engine/instances CLXTCH_ENGINE_TEST_BACKUPS=/mnt/clxtch-backups "$RUNNER_TEMP/clxtch-engine.test" -test.v -test.run '^TestDockerMinecraft$'
+
+  release:
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: clxtch-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: "1.26.x"
+      - name: Publish tested release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^const Version = "\([0-9.]*\)"$/\1/p' internal/buildinfo/version.go)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/clxtch-release"
+          output="$RUNNER_TEMP/clxtch-release"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$output/clxtch-agent" ./cmd/clxtch-agent
+          chmod 755 "$output/clxtch-agent"
+          tar -C "$output" -czf "$output/clxtch-agent-$version-linux-amd64.tar.gz" clxtch-agent
+          (cd "$output" && sha256sum ./*.tar.gz > SHA256SUMS)
+          gh release create "$tag" "$output"/*.tar.gz "$output/SHA256SUMS" --repo "$GITHUB_REPOSITORY" --target "$BUILD_COMMIT" --title "clxtch MC-Manager $version" --generate-notes
