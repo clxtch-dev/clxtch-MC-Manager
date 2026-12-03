@@ -8,6 +8,7 @@ A self-hosted control plane for Minecraft Java Edition servers, by [clxtch.dev](
 The repository contains the Go control plane and Linux node agent, the React dashboard, the PostgreSQL database, and the API contracts.
 
 - [Deploy the panel and enroll a worker](docs/deploy.md)
+- [Deploy on Windows Server with Hyper-V and Docker](docs/windows-server.md)
 - [Implementation coverage and verification limits](docs/implementation.md)
 
 ## Start the Phase 1 database

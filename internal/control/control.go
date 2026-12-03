@@ -34,26 +34,37 @@ var uuid = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-
 var sha512Pattern = regexp.MustCompile("^[a-f0-9]{128}$")
 
 type Control struct {
-	Store       *store.Store
-	Key         []byte
-	Origin      string
-	WebDir      string
-	Client      *http.Client
-	Nodes       map[string]string
-	Catalog     *http.Client
-	SecretKey   []byte
-	UploadDir   string
-	dummyHash   string
-	hashSlots   chan struct{}
-	streamSlots chan struct{}
-	hubMu       sync.Mutex
-	hubs        map[string]*consoleHub
+	Store        *store.Store
+	Key          []byte
+	Origin       string
+	LocalPreview bool
+	previewHost  string
+	WebDir       string
+	Client       *http.Client
+	Nodes        map[string]string
+	Catalog      *http.Client
+	SecretKey    []byte
+	UploadDir    string
+	dummyHash    string
+	hashSlots    chan struct{}
+	streamSlots  chan struct{}
+	hubMu        sync.Mutex
+	hubs         map[string]*consoleHub
 }
 
 func (s *Control) Initialize() error {
 	origin, e := url.Parse(s.Origin)
-	if e != nil || origin.Scheme != "https" || origin.Host == "" || origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" || origin.User != nil {
-		return errors.New("CLXTCH_ORIGIN must be an HTTPS origin without a path")
+	if e != nil || origin.Host == "" || origin.Path != "" || origin.RawQuery != "" || origin.ForceQuery || origin.Fragment != "" || origin.User != nil {
+		return errors.New("CLXTCH_ORIGIN must be an origin without a path, query or fragment")
+	}
+	if s.LocalPreview {
+		port, err := strconv.Atoi(origin.Port())
+		if err != nil || port < 1 || port > 65535 || s.Origin != "http://localhost:"+strconv.Itoa(port) {
+			return errors.New("local preview requires an explicit http://localhost port")
+		}
+		s.previewHost = origin.Host
+	} else if origin.Scheme != "https" {
+		return errors.New("CLXTCH_ORIGIN must use HTTPS")
 	}
 	if len(s.Key) != 32 {
 		return errors.New("CLXTCH_SESSION_KEY must decode to 32 bytes")
@@ -213,9 +224,17 @@ func (s *Control) Handler() http.Handler {
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Request-ID", model.ID())
+		if s.LocalPreview && r.Host != s.previewHost {
+			problem(w, r, http.StatusBadRequest, "INVALID_HOST", "Open the localhost address printed by the launcher.")
+			return
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		connect := "'self' wss:"
+		if s.LocalPreview {
+			connect = "'self' ws://" + s.previewHost
+		}
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src "+connect+"; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "no-store")
 		}

@@ -25,6 +25,15 @@ import (
 const version = buildinfo.Version
 
 func main() {
+	if len(os.Args) == 1 {
+		active, err := runAsService()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if active {
+			return
+		}
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "version", "--version":
@@ -45,6 +54,10 @@ func main() {
 func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	return runContext(ctx)
+}
+
+func runContext(ctx context.Context) error {
 	dsn, e := config.Secret("CLXTCH_DATABASE_URL")
 	if e != nil {
 		return e
@@ -107,6 +120,7 @@ func run() error {
 		}
 	}
 	s.Origin = config.Optional("CLXTCH_ORIGIN", "https://localhost:8443")
+	s.LocalPreview = os.Getenv("CLXTCH_LOCAL_PREVIEW") == "true"
 	s.WebDir = config.Optional("CLXTCH_WEB_DIR", "web/dist")
 	s.Nodes, e = config.Map[string, string]("CLXTCH_NODES")
 	if e != nil {
@@ -126,9 +140,14 @@ func run() error {
 	if e = s.Initialize(); e != nil {
 		return e
 	}
-	s.Run(ctx)
 	cert, keyPath := os.Getenv("CLXTCH_HTTPS_CERT"), os.Getenv("CLXTCH_HTTPS_KEY")
-	srv := &http.Server{Addr: config.Optional("CLXTCH_LISTEN", "127.0.0.1:8443"), Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second,
+	listen := config.Optional("CLXTCH_LISTEN", "127.0.0.1:8443")
+	if s.LocalPreview {
+		// Initialize validated an exact localhost origin. Never apply an external bind in preview mode.
+		listen = "127.0.0.1:" + strings.TrimPrefix(s.Origin, "http://localhost:")
+	}
+	s.Run(ctx)
+	srv := &http.Server{Addr: listen, Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 45 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 16384}
 	go func() {
 		<-ctx.Done()
@@ -137,7 +156,9 @@ func run() error {
 		srv.Shutdown(end)
 	}()
 	log.Printf("clxtch MC-Manager API %s · clxtch.dev · listening on %s", version, srv.Addr)
-	if cert != "" && keyPath != "" {
+	if s.LocalPreview {
+		e = srv.ListenAndServe()
+	} else if cert != "" && keyPath != "" {
 		e = srv.ListenAndServeTLS(cert, keyPath)
 	} else if os.Getenv("CLXTCH_BEHIND_TLS_PROXY") == "true" {
 		e = srv.ListenAndServe()

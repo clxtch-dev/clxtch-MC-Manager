@@ -74,3 +74,76 @@ jobs:
           tar -C "$output" -czf "$output/clxtch-agent-$version-linux-amd64.tar.gz" clxtch-agent
           (cd "$output" && sha256sum ./*.tar.gz > SHA256SUMS)
           gh release create "$tag" "$output"/*.tar.gz "$output/SHA256SUMS" --repo "$GITHUB_REPOSITORY" --target "$BUILD_COMMIT" --title "clxtch MC-Manager $version" --generate-notes
+
+  windows-update:
+    needs: release
+    runs-on: windows-2022
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: clxtch-windows-release-update
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: "1.26.x"
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build and test the Windows bundle
+        env:
+          BUILD_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          CGO_ENABLED: "0"
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Push-Location web
+          try {
+            npm ci
+            npm run build
+          } finally { Pop-Location }
+          go test ./...
+          $bundle = Join-Path $env:RUNNER_TEMP 'clxtch-mc-manager-windows'
+          New-Item -ItemType Directory -Force -Path "$bundle/web", "$bundle/db/migrations", "$bundle/deploy/windows", "$bundle/docs" | Out-Null
+          go build -trimpath -o "$bundle/clxtch-mc-manager.exe" ./cmd/clxtch-api
+          go build -trimpath -o "$bundle/clxtch-reset-local-admin.exe" ./cmd/clxtch-reset-local-admin
+          Copy-Item -LiteralPath web/dist -Destination "$bundle/web" -Recurse
+          Copy-Item -LiteralPath db/migrations/0001_initial.sql -Destination "$bundle/db/migrations"
+          Copy-Item -LiteralPath deploy/windows/Start-MC-Manager.cmd,deploy/windows/Start-Local.ps1,deploy/windows/Reset-Admin-Password.cmd,LICENSE -Destination $bundle
+          Copy-Item -LiteralPath deploy/windows/New-WorkerVM.ps1,deploy/windows/Register-PanelService.ps1,deploy/windows/panel-service.example.json -Destination "$bundle/deploy/windows"
+          Copy-Item -LiteralPath deploy/agent.env.example,deploy/clxtch-agent.service -Destination "$bundle/deploy"
+          Copy-Item -LiteralPath docs/windows-server.md,docs/deploy.md -Destination "$bundle/docs"
+          Set-Content -LiteralPath "$bundle/BUILD-COMMIT.txt" -Value $env:BUILD_COMMIT -Encoding ascii
+          foreach ($file in Get-ChildItem "$bundle" -Recurse -Filter '*.ps1') {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { throw ($errors -join [Environment]::NewLine) }
+          }
+          $state = Join-Path $env:RUNNER_TEMP 'clxtch-preview-smoke'
+          & "$bundle/Start-MC-Manager.cmd" -SmokeTest -StateDirectory $state -DatabasePort 55433 -PanelPort 58445
+          & "$bundle/Start-MC-Manager.cmd" -SmokeTest -StateDirectory $state -DatabasePort 55433 -PanelPort 58445
+          $asset = Join-Path $env:RUNNER_TEMP 'clxtch-mc-manager-0.0.1-windows-amd64-update1.zip'
+          Compress-Archive -LiteralPath $bundle -DestinationPath $asset
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $asset).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$asset.sha256" -Encoding ascii -Value "$digest  $([IO.Path]::GetFileName($asset))"
+      - name: Attach Windows Update 1 to v0.0.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $name = 'clxtch-mc-manager-0.0.1-windows-amd64-update1.zip'
+          $release = gh release view v0.0.1 --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
+          foreach ($asset in @($name, "$name.sha256")) {
+            if ($asset -notin $release.assets.name) {
+              gh release upload v0.0.1 (Join-Path $env:RUNNER_TEMP $asset) --repo $env:GITHUB_REPOSITORY
+            }
+          }

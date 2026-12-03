@@ -1,6 +1,8 @@
 <!-- Copyright (c) 2026 clxtch.dev -->
 # Run clxtch MC-Manager
 
+On Windows Server, follow the [Hyper-V and native Windows service setup](windows-server.md).
+
 The panel runs as an unprivileged container with a React frontend and the Go control plane. The agent runs as a privileged Linux host service so it can use local Docker and XFS project quotas. Keep the Docker socket on the worker. The runnable implementation uses a pinned mutual-TLS HTTPS agent protocol. The gRPC stream in the original [design](node-agent.md) remains a protocol target.
 
 ## Requirements

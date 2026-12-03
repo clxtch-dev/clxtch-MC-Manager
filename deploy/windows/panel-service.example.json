@@ -1,0 +1,14 @@
+{
+  "CLXTCH_DATABASE_URL_FILE": "C:\\ProgramData\\clxtch\\secrets\\db-url",
+  "CLXTCH_SESSION_KEY_FILE": "C:\\ProgramData\\clxtch\\secrets\\session-key",
+  "CLXTCH_SECRET_KEY_FILE": "C:\\ProgramData\\clxtch\\secrets\\secret-key",
+  "CLXTCH_WEB_DIR": "C:\\Program Files\\clxtch\\web\\dist",
+  "CLXTCH_HTTPS_CERT": "C:\\ProgramData\\clxtch\\secrets\\https.pem",
+  "CLXTCH_HTTPS_KEY": "C:\\ProgramData\\clxtch\\secrets\\https.key",
+  "CLXTCH_LISTEN": "127.0.0.1:8443",
+  "CLXTCH_ORIGIN": "https://localhost:8443",
+  "CLXTCH_GAME_HOST": "play.example.com",
+  "CLXTCH_NODES": "{}",
+  "CLXTCH_UPLOAD_ROOT": "C:\\ProgramData\\clxtch\\uploads",
+  "CLXTCH_SERVICE_LOG": "C:\\ProgramData\\clxtch\\logs\\panel.log"
+}
